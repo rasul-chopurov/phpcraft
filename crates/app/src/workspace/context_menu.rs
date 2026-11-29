@@ -319,6 +319,11 @@ impl Workspace {
                 let path = path.clone();
                 self.compare_file_with(&path, name, window, cx)
             }
+            FileOp::CompareBranches(branch) => {
+                let branch = branch.clone();
+                self.compare_branches(&branch, name, window, cx);
+                Ok(None)
+            }
             FileOp::PhpInterpreter(_) => crate::run_configs::set_php(self.project.root(), name).map(|_| None).map_err(|e| e.to_string()),
             FileOp::BreakpointCondition { path, line } => {
                 let condition = if name.is_empty() { None } else { Some(name.to_string()) };

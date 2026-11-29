@@ -12,7 +12,7 @@ use crate::diff_view::DiffSource;
 use crate::dialogs::{FileOp, InputDialog, NavItem, NavMode, NavTarget};
 use crate::i18n::{tr, trf};
 
-actions!(workspace, [CompareWithRevision, CompareWithClipboard, ResolveConflicts, MarkResolved]);
+actions!(workspace, [CompareWithRevision, CompareWithClipboard, CompareBranches, ResolveConflicts, MarkResolved]);
 
 impl Workspace {
     fn active_file_and_text(&self, cx: &gpui::App) -> Option<(PathBuf, String, String)> {
@@ -52,6 +52,65 @@ impl Workspace {
         };
         self.open_diff_tab(tr("Compare").as_str(), vec![source], 0, window, cx);
         Ok(None)
+    }
+
+    /// Explains in the Output panel why there is nothing to show.
+    fn compare_note(&mut self, text: String) {
+        self.output = Some(super::tools::Output { title: tr("Compare").to_string(), text, running: false, ok: false });
+    }
+
+    /// Git ▸ Compare Branches…: the current branch against whatever is typed.
+    pub(super) fn compare_branches_prompt(&mut self, _: &CompareBranches, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(branch) = self.git.branch.clone() else {
+            self.compare_note(tr("Check out a branch first").to_string());
+            return;
+        };
+        let dialog = cx.new(|cx| InputDialog::new(FileOp::CompareBranches(branch), window, cx));
+        self.show_modal(dialog, window, cx);
+    }
+
+    /// The branch tree's badge: the same comparison against the branch's upstream.
+    pub(super) fn compare_branch_with_upstream(&mut self, branch: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((upstream, _, _)) = self.git.tracking.get(&branch).cloned() else {
+            self.compare_note(trf("{} has no upstream to compare with", &[&branch]));
+            return;
+        };
+        self.compare_branches(&branch, &upstream, window, cx);
+    }
+
+    /// One diff tab per file that differs between two branches, tags or commits.
+    pub(super) fn compare_branches(&mut self, left: &str, right: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(repo) = self.intel.repo().cloned() else {
+            self.compare_note(tr("Not a Git repository").to_string());
+            return;
+        };
+        let right = right.trim().to_string();
+        if right.is_empty() || right.starts_with('-') {
+            self.compare_note(tr("Enter a branch, tag or commit").to_string());
+            return;
+        }
+        let files = repo.changed_between(left, &right);
+        if files.is_empty() {
+            self.compare_note(trf("{} and {} have no files that differ", &[left, &right]));
+            return;
+        }
+        let subtitle = trf("{} ↔ {}", &[left, &right]);
+        let sources: Vec<DiffSource> = files
+            .iter()
+            .map(|file| {
+                let (repo, from, to, rel) = (repo.clone(), left.to_string(), right.clone(), file.clone());
+                let (ll, rl, title) = (left.to_string(), right.clone(), file.clone());
+                DiffSource {
+                    title,
+                    subtitle: format!("{rel} · {subtitle}"),
+                    load: Arc::new(move || (repo.show(&from, &rel).unwrap_or_default(), repo.show(&to, &rel).unwrap_or_default())),
+                    left_label: ll,
+                    right_label: rl,
+                    open_path: None,
+                }
+            })
+            .collect();
+        self.open_diff_tab(tr("Compare Branches").as_str(), sources, 0, window, cx);
     }
 
     pub(super) fn compare_with_clipboard(&mut self, _: &CompareWithClipboard, window: &mut Window, cx: &mut Context<Self>) {

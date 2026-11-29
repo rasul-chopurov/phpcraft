@@ -131,8 +131,19 @@ impl Workspace {
             if let Some(branch) = &node.branch {
                 let is_current = current.as_deref() == Some(branch.as_str());
                 let filtered = self.git.filter_branch == *branch;
+                let info = self.git.tracking.get(branch).cloned();
+                let (ahead, behind) = info.as_ref().map(|(_, ahead, behind)| (*ahead, *behind)).unwrap_or((0, 0));
+                // PhpStorm's colours: green has something to pull, blue has something to push.
+                let name_color = if behind > 0 && ahead == 0 {
+                    theme::success()
+                } else if ahead > 0 && behind == 0 {
+                    theme::accent()
+                } else {
+                    theme::ui_text()
+                };
                 let branch = branch.clone();
                 let checkout = branch.clone();
+                let compare = branch.clone();
                 out.push(
                     div()
                         .id(SharedString::from(id.clone()))
@@ -146,7 +157,25 @@ impl Workspace {
                         .when(filtered, |d| d.bg(theme::selection()))
                         .hover(|d| d.bg(theme::hover()))
                         .child(div().text_color(if is_current { theme::syntax(php_syntax::Highlight::Warning) } else { theme::muted() }).child(if is_current { "★" } else { "⎇" }))
-                        .child(div().text_color(theme::ui_text()).child(SharedString::from(name.clone())))
+                        .child(div().text_color(name_color).child(SharedString::from(name.clone())))
+                        .when(behind > 0, |d| {
+                            d.child(
+                                div()
+                                    .id(SharedString::from(format!("{id}#behind")))
+                                    .px_1()
+                                    .rounded_sm()
+                                    .text_size(px(10.5))
+                                    .text_color(theme::success())
+                                    .cursor_pointer()
+                                    .hover(|d| d.bg(theme::hover()))
+                                    .tooltip(super::layout::tooltip(crate::i18n::trf("{} commit(s) to pull · compare", &[&behind.to_string()])))
+                                    .child(SharedString::from(format!("↓{behind}")))
+                                    .on_click(cx.listener(move |this, _, window, cx| this.compare_branch_with_upstream(compare.clone(), window, cx))),
+                            )
+                        })
+                        .when(ahead > 0, |d| {
+                            d.child(div().px_1().text_size(px(10.5)).text_color(theme::accent()).child(SharedString::from(format!("↑{ahead}"))))
+                        })
                         .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                             if event.click_count() >= 2 {
                                 this.run_git(GitCommand::Checkout(checkout.clone()), cx);

@@ -40,6 +40,8 @@ pub(super) struct GitState {
     pub tree_query: Entity<TextField>,
     pub tree_collapsed: HashSet<String>,
     pub branches: (Vec<String>, Vec<String>),
+    /// Upstream of every local branch and how far it has drifted, for the tree badges.
+    pub tracking: std::collections::HashMap<String, (String, usize, usize)>,
     pub tab: GitTab,
     pub console: Vec<String>,
     pub _subscriptions: Vec<gpui::Subscription>,
@@ -56,6 +58,7 @@ impl GitState {
         let workspace = cx.weak_entity();
         Self {
             groups_collapsed: HashSet::new(),
+            tracking: Default::default(),
             status: Vec::new(),
             branch: None,
             ahead_behind: None,
@@ -173,14 +176,27 @@ impl Workspace {
         };
         let limit = self.git.log_limit;
         cx.spawn(async move |this, cx| {
-            let (log, branches) = cx
+            let (log, branches, tracking) = cx
                 .background_executor()
-                .spawn(async move { (repo.log_filtered(&filter, limit).unwrap_or_default(), repo.branches().unwrap_or_default()) })
+                .spawn(async move {
+                    let log = repo.log_filtered(&filter, limit).unwrap_or_default();
+                    let branches = repo.branches().unwrap_or_default();
+                    // One `rev-list` per tracked branch, capped so a repository with hundreds of
+                    // remote branches still opens at once.
+                    let mut tracking = std::collections::HashMap::new();
+                    for branch in branches.0.iter().take(60) {
+                        if let Some(info) = repo.tracking(branch) {
+                            tracking.insert(branch.clone(), info);
+                        }
+                    }
+                    (log, branches, tracking)
+                })
                 .await;
             this.update(cx, |this, cx| {
                 this.git.log_graph = git::graph(&log);
                 this.git.log = log;
                 this.git.branches = branches;
+                this.git.tracking = tracking;
                 this.git.log_selected = None;
                 this.git.log_details = None;
                 this.git.log_files.clear();

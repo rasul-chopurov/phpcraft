@@ -332,6 +332,7 @@ pub fn set(cx: &mut App) {
                 Some(MenuItem::separator()),
                 item(cx, "Show Git Log", "workspace::ToggleGitLog"),
                 item(cx, "Compare with Branch / Revision…", "workspace::CompareWithRevision"),
+                item(cx, "Compare Branches…", "workspace::CompareBranches"),
                 item(cx, "Compare with Clipboard", "workspace::CompareWithClipboard"),
                 Some(MenuItem::submenu(menu(
                     cx,

@@ -1191,6 +1191,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::show_todo))
             .on_action(cx.listener(Self::compare_with_revision))
             .on_action(cx.listener(Self::compare_with_clipboard))
+            .on_action(cx.listener(Self::compare_branches_prompt))
             .on_action(cx.listener(Self::resolve_conflicts))
             .on_action(cx.listener(Self::mark_resolved))
             .on_action(cx.listener(Self::git_interactive_rebase))

@@ -32,6 +32,8 @@ pub enum FileOp {
     ExtractBlade { component: bool, path: PathBuf, range: std::ops::Range<usize>, text: String },
     /// Git ▸ Compare with Branch / Revision… for a file.
     CompareRevision(PathBuf),
+    /// Git ▸ Compare Branches…: the current branch, which is compared with the typed one.
+    CompareBranches(String),
     /// Debug ▸ the PHP condition of a breakpoint (0-based line); empty clears it.
     BreakpointCondition { path: PathBuf, line: usize },
     /// Laravel ▸ New Module: the name laravel-modules turns into `Modules/<StudlyName>`, plus
@@ -61,6 +63,7 @@ impl InputDialog {
             FileOp::PhpInterpreter(current) => Some(current.clone()),
             FileOp::ExtractBlade { .. } => Some(String::new()),
             FileOp::CompareRevision(_) => Some("main".into()),
+            FileOp::CompareBranches(_) => None,
             FileOp::NewModule { .. } => Some(String::new()),
             FileOp::RenameRemote { from, .. } => Some(from.rsplit('/').next().unwrap_or(from).to_string()),
             FileOp::BreakpointCondition { path, line } => Some(
@@ -126,6 +129,7 @@ impl Render for InputDialog {
                 (tr("Extract View — name (e.g. partials.header)").to_string(), "Extract")
             }
             FileOp::CompareRevision(path) => (trf("Compare {} with branch, tag or commit", &[&name(path)]), "Compare"),
+            FileOp::CompareBranches(branch) => (trf("Compare '{}' with branch or tag", &[branch.as_str()]), "Compare"),
             FileOp::BreakpointCondition { path, line } => {
                 (trf("Condition for the breakpoint in {} line {}", &[&name(path), &(line + 1).to_string()]), "Save")
             }

@@ -98,7 +98,8 @@ component/view, facade→DI / rules→array / scope→#[Scope] intentions, the M
 laravel-modules with enable/disable, `module:make` (default, `--plain`, `--api`, `--web`) and
 `module:delete`), Twig, Git (commit, log
 with graph, branches, diff, blame, three-way merge window (BASE pane, line-level auto-merge), compare with revision / clipboard,
-interactive rebase, cherry-pick, revert, undo commit, shelve, worktrees, remotes),
+interactive rebase, cherry-pick, revert, undo commit, shelve, worktrees, remotes, branch tree with
+upstream badges and branch-to-branch comparison),
 Pull Requests (Git ▸ Pull Requests…: list, details, checkout, diff, comment via gh / glab),
 Xdebug debugger (conditional breakpoints, watch expressions, evaluate), Docker services, test runner with results and coverage, Composer menu, HTTP
 client (+ cURL / Postman / OpenAPI, history, a response panel with highlighted JSON/XML/HTML and

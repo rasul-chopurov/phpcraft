@@ -433,6 +433,27 @@ impl Repo {
         Some(out.trim().to_string()).filter(|s| !s.is_empty())
     }
 
+    /// Commits `a` has that `b` does not, and the other way round.
+    pub fn ahead_behind_between(&self, a: &str, b: &str) -> Option<(usize, usize)> {
+        let out = self.git(&["rev-list", "--left-right", "--count", &format!("{a}...{b}")]).ok()?;
+        let mut parts = out.split_whitespace().filter_map(|p| p.parse().ok());
+        Some((parts.next()?, parts.next()?))
+    }
+
+    /// The branch's upstream plus how far the two have drifted apart.
+    pub fn tracking(&self, branch: &str) -> Option<(String, usize, usize)> {
+        let upstream = self.upstream(branch)?;
+        let (ahead, behind) = self.ahead_behind_between(branch, &upstream)?;
+        Some((upstream, ahead, behind))
+    }
+
+    /// Files that differ between two branches, tags or commits.
+    pub fn changed_between(&self, a: &str, b: &str) -> Vec<String> {
+        self.git(&["diff", "--name-only", a, b])
+            .map(|out| out.lines().map(str::to_string).filter(|line| !line.trim().is_empty()).collect())
+            .unwrap_or_default()
+    }
+
     /// Detached checkout of a tag or commit.
     pub fn checkout_revision(&self, revision: &str) -> Result<String, String> {
         self.git_verbose(&["checkout", "--detach", revision])
@@ -1205,6 +1226,34 @@ mod tests {
         assert_eq!(ahead, None);
         let (_, branch, _) = parse_status_branch("## HEAD (no branch)\0");
         assert_eq!(branch, None);
+    }
+
+    #[test]
+    fn branches_are_compared_with_what_they_share() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!("phpcraft-git-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir_all(&dir).unwrap();
+        run(&dir, &["init", "-q", "-b", "main"]);
+        run(&dir, &["config", "user.email", "t@example.com"]);
+        run(&dir, &["config", "user.name", "T"]);
+        std::fs::write(dir.join("only-main.php"), "<?php\n").unwrap();
+        run(&dir, &["add", "-A"]);
+        run(&dir, &["commit", "-qm", "one"]);
+        run(&dir, &["checkout", "-q", "-b", "feature"]);
+        std::fs::write(dir.join("only-feature.php"), "<?php\n").unwrap();
+        run(&dir, &["add", "-A"]);
+        run(&dir, &["commit", "-qm", "two"]);
+        run(&dir, &["checkout", "-q", "main"]);
+        std::fs::write(dir.join("only-main.php"), "<?php\n// changed\n").unwrap();
+        run(&dir, &["commit", "-qam", "three"]);
+
+        let repo = Repo::discover(&dir).unwrap();
+        assert_eq!(repo.ahead_behind_between("main", "feature"), Some((1, 1)));
+        assert_eq!(repo.changed_between("main", "feature"), vec!["only-feature.php".to_string(), "only-main.php".to_string()]);
+        // A branch with no upstream has no tracking information.
+        assert!(repo.tracking("feature").is_none());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     fn commit(hash: &str, parents: &[&str]) -> Commit {
