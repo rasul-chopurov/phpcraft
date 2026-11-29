@@ -793,6 +793,9 @@
     "Run request  {}": "Выполнить запрос  {}",
     "Save…": "Сохранить…",
     "Sending…": "Отправка…",
-    "{} request(s)": "запросов: {}"
+    "{} request(s)": "запросов: {}",
+    "Crash Log": "Журнал сбоев",
+    "Open Crash Log…": "Открыть журнал сбоев…",
+    "No crashes have been recorded. A panic would be written to {}.": "Сбоев не зафиксировано. При падении отчёт записывается в {}."
   }
 }

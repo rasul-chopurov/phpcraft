@@ -39,6 +39,7 @@ actions!(
         SyncPull,
         OpenProjects,
         About,
+        OpenCrashLog,
         NewProject,
         OpenFolder,
         CloseProject,
@@ -446,6 +447,22 @@ impl Workspace {
         let root = self.project.root().to_path_buf();
         let dialog = cx.new(|cx| crate::dialogs::ProjectDialog::new(&root, window, cx));
         self.show_dropdown(dialog, 6., window, cx);
+    }
+
+    /// Help ▸ Open Crash Log: the report of the last panic, or a word that there is none.
+    pub(super) fn open_crash_log(&mut self, _: &OpenCrashLog, window: &mut Window, cx: &mut Context<Self>) {
+        let path = crate::crash::log_path();
+        if path.is_file() {
+            self.open_file(&path, window, cx);
+            return;
+        }
+        self.output = Some(Output {
+            title: crate::i18n::tr("Crash Log").to_string(),
+            text: crate::i18n::trf("No crashes have been recorded. A panic would be written to {}.", &[&path.display().to_string()]),
+            running: false,
+            ok: true,
+        });
+        cx.notify();
     }
 
     pub(super) fn about(&mut self, _: &About, _: &mut Window, cx: &mut Context<Self>) {

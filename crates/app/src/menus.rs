@@ -396,6 +396,7 @@ pub fn set(cx: &mut App) {
                 Some(("Check for Updates…", "phpcraft::CheckForUpdates")),
                 None,
                 Some(("About PhpCraft", "workspace::About")),
+                Some(("Open Crash Log…", "workspace::OpenCrashLog")),
             ],
         ),
     ];

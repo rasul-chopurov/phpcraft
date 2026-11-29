@@ -4,6 +4,7 @@
 mod bookmarks;
 mod breakpoints;
 mod config;
+mod crash;
 mod debugger;
 mod dialogs;
 mod docker;
@@ -138,6 +139,7 @@ fn shell_path(shell: &str, args: &[&str]) -> Option<String> {
 }
 
 fn main() {
+    crash::install();
     self_update::clean_up();
     inherit_shell_path();
     // Ask `php` for its version off the UI thread (the status bar shows it).
