@@ -8,7 +8,7 @@ use crate::icons::{Icon, icon};
 use crate::theme;
 use crate::i18n::tr;
 
-actions!(workspace, [RunSqlFile]);
+actions!(workspace, [RunSqlFile, ExplainSql]);
 
 pub fn is_sql_file(path: &std::path::Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("sql"))
@@ -36,8 +36,9 @@ impl Workspace {
         self.tabs.get(self.active).and_then(|t| t.read(cx).buffer.path().map(is_sql_file)).unwrap_or(false)
     }
 
-    pub(super) fn run_sql_file(&mut self, _: &RunSqlFile, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.tabs.get(self.active) else { return };
+    /// The selection, or the statement under the caret, of the active `.sql` file.
+    fn sql_at_caret(&self, cx: &gpui::App) -> Option<String> {
+        let tab = self.tabs.get(self.active)?;
         let buffer = &tab.read(cx).buffer;
         let selected = buffer.selected_text();
         let sql = if selected.trim().is_empty() {
@@ -47,8 +48,21 @@ impl Workspace {
         } else {
             selected
         };
-        if !sql.trim().is_empty() {
-            self.run_in_console(sql.trim().trim_end_matches(';').to_string(), window, cx);
+        let sql = sql.trim().trim_end_matches(';').trim();
+        (!sql.is_empty()).then(|| sql.to_string())
+    }
+
+    pub(super) fn run_sql_file(&mut self, _: &RunSqlFile, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(sql) = self.sql_at_caret(cx) {
+            self.run_in_console(sql, window, cx);
+        }
+    }
+
+    /// Runs the statement under the caret through the database's own plan reader, which is the
+    /// quickest way to see whether a query will walk a table.
+    pub(super) fn explain_sql(&mut self, _: &ExplainSql, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(sql) = self.sql_at_caret(cx) {
+            self.run_in_console(format!("EXPLAIN {sql}"), window, cx);
         }
     }
 
@@ -104,6 +118,25 @@ impl Workspace {
                         .child(icon(Icon::play, 11., gpui::white()))
                         .child(format!("Run  {}", crate::keymap::display("secondary-enter")))
                         .on_click(cx.listener(|this, _, window, cx| this.run_sql_file(&RunSqlFile, window, cx))),
+                )
+                .child(
+                    div()
+                        .id("sql-explain")
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_2()
+                        .py_0p5()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(theme::border())
+                        .text_color(theme::ui_text())
+                        .hover(|d| d.bg(theme::hover()))
+                        .child(icon(Icon::play, 10., theme::muted()))
+                        .child(tr("Explain"))
+                        .tooltip(super::layout::tooltip(tr("Show the plan of the statement at the caret")))
+                        .on_click(cx.listener(|this, _, window, cx| this.explain_sql(&ExplainSql, window, cx))),
                 )
                 .child(div().text_color(theme::muted()).child(tr("selection or statement at the caret")))
                 .child(div().flex_1())

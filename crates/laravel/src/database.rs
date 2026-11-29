@@ -394,6 +394,71 @@ pub fn select_sql(driver: &str, table: &str, filter: &str, limit: usize) -> Stri
     }
 }
 
+/// Splits a script into statements at top-level semicolons. String literals, quoted
+/// identifiers and comments are stepped over, so a `;` inside `'a;b'` or after `--` does not
+/// end a statement; empty pieces and pieces that hold nothing but comments are dropped.
+pub fn split_statements(sql: &str) -> Vec<String> {
+    let bytes = sql.as_bytes();
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\'' | b'"' | b'`' => {
+                let quote = bytes[i];
+                i += 1;
+                while i < bytes.len() {
+                    if bytes[i] == b'\\' && quote != b'`' {
+                        i += 2;
+                        continue;
+                    }
+                    i += 1;
+                    if bytes[i - 1] == quote {
+                        break;
+                    }
+                }
+            }
+            b'-' if bytes.get(i + 1) == Some(&b'-') => {
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'#' => {
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                i += 2;
+                while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                    i += 1;
+                }
+                i = (i + 2).min(bytes.len());
+                continue;
+            }
+            b';' => {
+                push_statement(&mut out, &sql[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    push_statement(&mut out, &sql[start..]);
+    out
+}
+
+fn push_statement(out: &mut Vec<String>, piece: &str) {
+    let trimmed = piece.trim();
+    let meaningful = trimmed
+        .lines()
+        .map(str::trim)
+        .any(|line| !line.is_empty() && !line.starts_with("--") && !line.starts_with('#') && line != "*/");
+    if meaningful {
+        out.push(trimmed.to_string());
+    }
+}
+
 #[cfg(test)]
 mod query_tests {
     use super::*;
@@ -407,6 +472,17 @@ mod query_tests {
         let result = parse_result(&value);
         assert_eq!(result.rows, vec![vec![Some("1".to_string()), Some("Ann".to_string())], vec![Some("2".to_string()), None]]);
         assert_eq!(result.columns, ["id", "name"]);
+    }
+
+    #[test]
+    fn splitting_keeps_semicolons_inside_literals_and_comments() {
+        let script = "-- a note; still a note\nSELECT 'a;b' AS x; /* two; three */\nINSERT INTO t VALUES (1, \"c;d\");\n\n-- the end\n";
+        assert_eq!(split_statements(script), vec![
+            "-- a note; still a note\nSELECT 'a;b' AS x".to_string(),
+            "/* two; three */\nINSERT INTO t VALUES (1, \"c;d\")".to_string(),
+        ]);
+        assert!(split_statements("  \n-- nothing here\n").is_empty());
+        assert_eq!(split_statements("UPDATE t SET a = 'x\\\\y;'"), vec!["UPDATE t SET a = 'x\\\\y;'".to_string()]);
     }
 }
 

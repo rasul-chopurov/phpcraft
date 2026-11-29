@@ -13,7 +13,7 @@ use crate::dialogs::DataSourceDialog;
 use crate::text_field::{FieldEvent, TextField};
 use crate::icons::{Icon, icon};
 use crate::theme;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 actions!(workspace, [RunSql]);
 
@@ -33,6 +33,15 @@ pub(super) struct DbState {
 }
 
 /// `20261101-1530` for dump file names.
+/// One CSV field: quoted when it holds a comma, a quote or a line break, with `"` doubled.
+fn csv_field(value: &str) -> String {
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
 fn chrono_like_stamp() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
@@ -262,6 +271,92 @@ impl Workspace {
         .detach();
     }
 
+    /// Imports a `.sql` file: the script is split into statements and they go through one
+    /// connection in the background.
+    fn import_sql_file(&mut self, cx: &mut Context<Self>) {
+        let Some(source) = self.db.selected.clone().and_then(|id| self.source(&id)) else {
+            self.db.status = Some(tr("Select a data source to import into.").to_string());
+            cx.notify();
+            return;
+        };
+        let root = self.project.root().to_path_buf();
+        let password = load_password(&root, &source.id);
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr("Import a .sql file").to_string().into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |this, cx| {
+                this.db.status = Some(trf("Importing {}…", &[&path.display().to_string()]).to_string());
+                cx.notify();
+            });
+            let result = cx
+                .background_spawn(async move {
+                    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+                    let statements: Vec<datasource::Statement> = laravel::database::split_statements(&text)
+                        .into_iter()
+                        .map(|sql| datasource::Statement { sql, params: Vec::new() })
+                        .collect();
+                    let count = statements.len();
+                    datasource::execute(&root, &source, &password, &statements).map(|_| count)
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.db.status = Some(match result {
+                    Ok(count) => trf("Imported {} statement(s)", &[&count.to_string()]).to_string(),
+                    Err(err) => trf("Import failed: {}", &[&err]).to_string(),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Writes one table to a CSV file next to the other database exports.
+    fn export_table_csv(&mut self, id: String, table: String, cx: &mut Context<Self>) {
+        let Some(source) = self.source(&id) else { return };
+        let root = self.project.root().to_path_buf();
+        let password = load_password(&root, &source.id);
+        let suggested = format!("{table}-{}.csv", chrono_like_stamp());
+        let target = cx.prompt_for_new_path(&root.join("database"), Some(&suggested));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(out))) = target.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                this.db.status = Some(trf("Exporting {} to CSV…", &[&table]).to_string());
+                cx.notify();
+            });
+            let shown = out.clone();
+            let result = cx
+                .background_spawn(async move {
+                    let sql = laravel::database::select_sql(source.driver.grammar(), &table, "", 100_000);
+                    let answer = datasource::query(&root, &source, &password, &sql)?;
+                    let mut text = String::new();
+                    text.push_str(&answer.columns.iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
+                    text.push('\n');
+                    for row in &answer.rows {
+                        let line: Vec<String> = row.iter().map(|cell| csv_field(cell.as_deref().unwrap_or(""))).collect();
+                        text.push_str(&line.join(","));
+                        text.push('\n');
+                    }
+                    std::fs::write(&out, text).map_err(|e| e.to_string())?;
+                    Ok::<usize, String>(answer.rows.len())
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.db.status = Some(match result {
+                    Ok(rows) => trf("Exported {} row(s) to {}", &[&rows.to_string(), &shown.display().to_string()]).to_string(),
+                    Err(err) => trf("CSV export failed: {}", &[&err]).to_string(),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn open_console_in_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(source) = self.db.selected.clone().and_then(|id| self.source(&id)) else {
             self.db.status = Some("Add a data source first (+).".into());
@@ -314,6 +409,7 @@ impl Workspace {
             })))
             .child(icon_button("db-remove", Icon::minus, "Remove data source").on_click(cx.listener(|this, _, _, cx| this.remove_selected_source(cx))))
             .child(icon_button("db-refresh", Icon::refresh, "Refresh").on_click(cx.listener(|this, _, _, cx| this.refresh_db(cx))))
+            .child(icon_button("db-import", Icon::upload, "Import a .sql file…").on_click(cx.listener(|this, _, _, cx| this.import_sql_file(cx))))
             .child(icon_button("db-export", Icon::download, "Export to SQL (mysqldump / pg_dump / sqlite3)").on_click(cx.listener(|this, _, _, cx| this.export_selected(cx))))
             .child(div().flex_1())
             .child(icon_button("db-console", Icon::play, "Open a console in the editor (⌘↵ runs)").on_click(cx.listener(|this, _, window, cx| this.open_console_in_editor(window, cx))));
@@ -484,6 +580,25 @@ impl Workspace {
                                             .into_any_element(),
                                     );
                                 }
+                                let (csv_id, csv_table) = (id.clone(), table.clone());
+                                tree.push(
+                                    div()
+                                        .id(SharedString::from(format!("db-t-csv-{id}-{ix}")))
+                                        .pl(px(88.))
+                                        .pr_2()
+                                        .h(px(20.))
+                                        .flex()
+                                        .items_center()
+                                        .gap_1p5()
+                                        .rounded_md()
+                                        .cursor_pointer()
+                                        .hover(|d| d.bg(theme::hover()))
+                                        .text_size(px(12.))
+                                        .child(div().text_color(theme::syntax(php_syntax::Highlight::Type)).child("⇩"))
+                                        .child(div().text_color(theme::link()).child(tr("Export data to CSV…")))
+                                        .on_click(cx.listener(move |this, _, _, cx| this.export_table_csv(csv_id.clone(), csv_table.clone(), cx)))
+                                        .into_any_element(),
+                                );
                             }
                             None => {}
                         }

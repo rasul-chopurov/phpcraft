@@ -1291,6 +1291,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::run_http_request))
             .on_action(cx.listener(Self::new_http_request))
             .on_action(cx.listener(Self::run_sql_file))
+            .on_action(cx.listener(Self::explain_sql))
             .on_action(cx.listener(Self::git_fetch))
             .on_action(cx.listener(Self::git_merge))
             .on_action(cx.listener(Self::git_rebase))

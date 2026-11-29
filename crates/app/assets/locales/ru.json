@@ -804,6 +804,18 @@
     "Folders cannot be compared — pick a file": "Папки не сравниваются — выберите файл",
     "{} is not in the project yet — download it first": "{} ещё нет в проекте — сначала скачайте его",
     "Comparing {}…": "Сравнение {}…",
-    "Compared {}": "Сравнено: {}"
+    "Compared {}": "Сравнено: {}",
+    "Explain": "План запроса",
+    "Show the plan of the statement at the caret": "Показать план запроса под курсором",
+    "Import a .sql file…": "Импорт из .sql…",
+    "Import a .sql file": "Импорт .sql-файла",
+    "Select a data source to import into.": "Выберите источник данных для импорта.",
+    "Importing {}…": "Импорт {}…",
+    "Imported {} statement(s)": "Выполнено операторов: {}",
+    "Import failed: {}": "Импорт не удался: {}",
+    "Export data to CSV…": "Экспорт данных в CSV…",
+    "Exporting {} to CSV…": "Экспорт {} в CSV…",
+    "Exported {} row(s) to {}": "Экспортировано строк: {} в {}",
+    "CSV export failed: {}": "Экспорт в CSV не удался: {}"
   }
 }

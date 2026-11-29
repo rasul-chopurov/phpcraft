@@ -102,7 +102,7 @@ interactive rebase, cherry-pick, revert, undo commit, shelve, worktrees, remotes
 Pull Requests (Git ▸ Pull Requests…: list, details, checkout, diff, comment via gh / glab),
 Xdebug debugger (conditional breakpoints, watch expressions, evaluate), Docker services, test runner with results and coverage, Composer menu, HTTP
 client (+ cURL / Postman / OpenAPI, history, a response panel with highlighted JSON/XML/HTML and
-saving), database tools, SFTP deployment (auto upload, per-server picker, drag and drop in both
+saving), database tools (tables, SQL console, EXPLAIN, `.sql` import, CSV export, dump), SFTP deployment (auto upload, per-server picker, drag and drop in both
  directions, folder download, rename/delete on the server, an upload chip in the tab bar, and the
  `.git`/`vendor`/`node_modules` folders never leaving the machine),
 terminal (Run Anything with ⌃⌃: configurations, Artisan, typed shell lines), AI agents, settings

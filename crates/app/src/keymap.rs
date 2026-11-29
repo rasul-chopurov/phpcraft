@@ -243,6 +243,7 @@ const DEFAULTS: &[Default] = &[
     both("secondary-enter", "workspace::RunSql", Some("DbConsole")),
     both("secondary-enter", "workspace::RunHttpRequest", Some("HttpFile")),
     both("secondary-enter", "workspace::RunSqlFile", Some("SqlFile")),
+    per("cmd-shift-enter", "ctrl-shift-enter", "workspace::ExplainSql", None),
     // Project tree: arrows, Enter, speed search (type or ⌘F).
     both("up", "workspace::TreeUp", Some("ProjectTree")),
     both("down", "workspace::TreeDown", Some("ProjectTree")),
