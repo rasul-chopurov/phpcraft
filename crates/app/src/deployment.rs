@@ -237,6 +237,18 @@ pub fn download(server: &Server, password: &str, remote: &str, local: &Path) -> 
     run(server, password, &download_batch(remote, local)).map(|_| ())
 }
 
+/// Reads a remote file without touching the project: it is fetched into a temp file, read and
+/// deleted, so a comparison never writes over the working copy.
+pub fn read_remote(server: &Server, password: &str, remote: &str) -> Result<String, String> {
+    static FETCHES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let fetch = FETCHES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!("phpcraft-remote-{}-{fetch}", std::process::id()));
+    let result = download(server, password, remote, &tmp)
+        .and_then(|()| std::fs::read(&tmp).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).map_err(|e| e.to_string()));
+    let _ = std::fs::remove_file(&tmp);
+    result
+}
+
 /// Folders that never travel to a server: they are machine-local or rebuilt on the host.
 pub const SKIP_DIRS: &[&str] = &[".git", ".idea", ".phpcraft", "node_modules", "vendor"];
 

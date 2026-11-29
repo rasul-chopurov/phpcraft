@@ -24,6 +24,7 @@ actions!(workspace, [
     DownloadSelected,
     RenameSelected,
     DeleteSelected,
+    CompareWithServer,
     ToggleAutoUpload
 ]);
 
@@ -642,6 +643,60 @@ impl Workspace {
         self.delete_selected(window, cx)
     }
 
+    /// Compares the selected file with the copy in the project: the remote text is fetched
+    /// into memory and shown on the left, the working copy on the right.
+    pub(super) fn compare_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(server) = self.server() else { return };
+        let Some((remote, is_dir)) = self.selected_remote() else {
+            self.set_status(tr("Select a file to compare"), false, cx);
+            return;
+        };
+        if is_dir {
+            self.set_status(tr("Folders cannot be compared — pick a file"), false, cx);
+            return;
+        }
+        let local = self.local_for(&server, &remote);
+        let local_text = match std::fs::read_to_string(&local) {
+            Ok(text) => text,
+            Err(_) => {
+                self.set_status(trf("{} is not in the project yet — download it first", &[&remote]), false, cx);
+                return;
+            }
+        };
+        let password = deployment::password(self.project.root(), &server.id);
+        let name = server.name.clone();
+        let window_handle = window.window_handle();
+        self.set_status(trf("Comparing {}…", &[&remote]), true, cx);
+        cx.spawn(async move |this, cx| {
+            let wanted = remote.clone();
+            let result = cx.background_spawn(async move { deployment::read_remote(&server, &password, &wanted) }).await;
+            let _ = cx.update_window(window_handle, |_, window, cx| {
+                let _ = this.update(cx, |this, cx| match result {
+                    Ok(text) => {
+                        this.set_status(trf("Compared {}", &[&name]), true, cx);
+                        let title = local.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| remote.clone());
+                        let mine = local_text.clone();
+                        let source = crate::diff_view::DiffSource {
+                            title,
+                            subtitle: trf("{} · on {}", &[&remote, &name]),
+                            load: std::sync::Arc::new(move || (text.clone(), mine.clone())),
+                            left_label: name.clone(),
+                            right_label: tr("Local").to_string(),
+                            open_path: Some(local.clone()),
+                        };
+                        this.open_diff_tab(tr("Compare").as_str(), vec![source], 0, window, cx);
+                    }
+                    Err(err) => this.set_status(err, false, cx),
+                });
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn compare_selected_action(&mut self, _: &CompareWithServer, window: &mut Window, cx: &mut Context<Self>) {
+        self.compare_selected(window, cx)
+    }
+
     /// Asks for a new name for the selected entry.
     pub(super) fn rename_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(server) = self.server() else { return };
@@ -971,6 +1026,9 @@ impl Workspace {
                     })))
                     .child(tool("remote-rename-entry", Icon::settings, "Rename on the server…  F2").on_click(cx.listener(|this, _, window, cx| {
                         this.rename_selected(window, cx)
+                    })))
+                    .child(tool("remote-compare-entry", Icon::check, "Compare with the local copy  ⌥⇧⌘C").on_click(cx.listener(|this, _, window, cx| {
+                        this.compare_selected(window, cx)
                     })))
                     .child(tool("remote-delete-entry", Icon::minus, "Delete from the server…").on_click(cx.listener(|this, _, window, cx| {
                         this.delete_selected(window, cx)

@@ -1287,6 +1287,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::download_selected_action))
             .on_action(cx.listener(Self::rename_selected_action))
             .on_action(cx.listener(Self::delete_selected_action))
+            .on_action(cx.listener(Self::compare_selected_action))
             .on_action(cx.listener(Self::run_http_request))
             .on_action(cx.listener(Self::new_http_request))
             .on_action(cx.listener(Self::run_sql_file))

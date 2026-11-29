@@ -796,6 +796,14 @@
     "{} request(s)": "запросов: {}",
     "Crash Log": "Журнал сбоев",
     "Open Crash Log…": "Открыть журнал сбоев…",
-    "No crashes have been recorded. A panic would be written to {}.": "Сбоев не зафиксировано. При падении отчёт записывается в {}."
+    "No crashes have been recorded. A panic would be written to {}.": "Сбоев не зафиксировано. При падении отчёт записывается в {}.",
+    "Compare with Local": "Сравнить с локальным",
+    "Deployment: Compare with Local": "Развёртывание: сравнить с локальным",
+    "Local": "Локально",
+    "Select a file to compare": "Выберите файл для сравнения",
+    "Folders cannot be compared — pick a file": "Папки не сравниваются — выберите файл",
+    "{} is not in the project yet — download it first": "{} ещё нет в проекте — сначала скачайте его",
+    "Comparing {}…": "Сравнение {}…",
+    "Compared {}": "Сравнено: {}"
   }
 }
