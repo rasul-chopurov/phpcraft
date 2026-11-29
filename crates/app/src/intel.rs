@@ -50,10 +50,20 @@ pub fn builtins() -> &'static php_analysis::Builtins {
 
 /// Where the on-disk index cache for `root` lives (one file per project).
 fn index_cache_file(root: &std::path::Path) -> std::path::PathBuf {
+    index_cache(root, ".bin")
+}
+
+/// The cache of the project's own files, written by the first pass of a scan: it is looked at
+/// before `vendor` is read, so the two passes never write over each other.
+fn own_index_cache_file(root: &std::path::Path) -> std::path::PathBuf {
+    index_cache(root, "-own.bin")
+}
+
+fn index_cache(root: &std::path::Path, suffix: &str) -> std::path::PathBuf {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     root.hash(&mut hasher);
-    crate::config::dir().join("index").join(format!("{:016x}.bin", hasher.finish()))
+    crate::config::dir().join("index").join(format!("{:016x}{suffix}", hasher.finish()))
 }
 
 impl Intel {
@@ -77,13 +87,40 @@ impl Intel {
     }
 
     /// Builds the index; runs on a background thread.
+    ///
+    /// Two passes: the project's own files first, published as soon as they are read so
+    /// completion and go to declaration work while the dependencies are still being parsed,
+    /// then the whole tree with `vendor` in it.
     pub fn scan(&self) {
         let started = Instant::now();
         spell::warm_up();
-        let mut index = Index::scan_cached(&self.root, Some(&index_cache_file(&self.root)));
+        let stubs_dir = crate::config::dir().join("stubs");
+        let stubs_cache = crate::config::dir().join("index").join("stubs.bin");
+        let mut own = Index::scan_cached_skipping(
+            &self.root,
+            Some(&own_index_cache_file(&self.root)),
+            php_index::DEPENDENCY_DIRS,
+        );
         // PHP's own classes and functions (the bundled stubs), unpacked once next to the caches.
-        if let Some(stubs) = php_index::stubs::unpack(&crate::config::dir().join("stubs")) {
-            index.add_dir(&stubs, Some(&crate::config::dir().join("index").join("stubs.bin")));
+        // They are needed by the first pass too: `str_replace` and `Exception` are not in the
+        // project's own code.
+        if let Some(stubs) = php_index::stubs::unpack(&stubs_dir) {
+            own.add_dir(&stubs, Some(&stubs_cache));
+        }
+        if self.is_laravel() {
+            laravel::register_mixins(&mut own);
+        }
+        eprintln!(
+            "indexed the project's own {} classes in {:.1?}",
+            own.class_count(),
+            started.elapsed()
+        );
+        *self.index.write().unwrap() = own;
+        self.ready.store(true, Ordering::Release);
+
+        let mut index = Index::scan_cached(&self.root, Some(&index_cache_file(&self.root)));
+        if let Some(stubs) = php_index::stubs::unpack(&stubs_dir) {
+            index.add_dir(&stubs, Some(&stubs_cache));
         }
         if self.is_laravel() {
             laravel::register_mixins(&mut index);
@@ -94,7 +131,6 @@ impl Intel {
             started.elapsed()
         );
         *self.index.write().unwrap() = index;
-        self.ready.store(true, Ordering::Release);
         if self.is_laravel() {
             self.generate_helpers();
         }

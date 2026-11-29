@@ -19,6 +19,10 @@ pub use names::{NameContext, UseItem, UseKind, is_builtin_class, join, namespace
 /// Directories never indexed.
 const SKIP_DIRS: &[&str] = &[".git", ".idea", "node_modules", "storage", "target", ".phpcraft"];
 
+/// Folders that hold dependencies rather than the project's own code. A scan can leave them
+/// out of its first pass so the IDE answers about the files being edited right away.
+pub const DEPENDENCY_DIRS: &[&str] = &["vendor", "node_modules"];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Location {
     pub path: PathBuf,
@@ -65,18 +69,29 @@ impl Index {
     /// Like `scan`, reusing `cache_file` for files whose modification time and size haven't
     /// changed, and rewriting it when anything did.
     pub fn scan_cached(root: &Path, cache_file: Option<&Path>) -> Self {
+        Self::scan_cached_skipping(root, cache_file, &[])
+    }
+
+    /// Scans `root` while leaving the folders named in `skip` (see [`DEPENDENCY_DIRS`]) alone —
+    /// the first half of a two-pass scan that reads the project's own code before `vendor`.
+    pub fn scan_cached_skipping(root: &Path, cache_file: Option<&Path>, skip: &[&str]) -> Self {
         let mut index = Self::new();
-        index.add_dir(root, cache_file);
+        index.add_dir_skipping(root, cache_file, skip);
         index
     }
 
     /// Indexes every PHP file under `dir` into this index (the project, or the unpacked
     /// stubs of PHP's built-ins), with the same cache as `scan_cached`.
     pub fn add_dir(&mut self, root: &Path, cache_file: Option<&Path>) {
+        self.add_dir_skipping(root, cache_file, &[]);
+    }
+
+    /// `add_dir`, but without descending into the folders named in `skip`.
+    pub fn add_dir_skipping(&mut self, root: &Path, cache_file: Option<&Path>, skip: &[&str]) {
         let cached = cache_file.map(cache::load).unwrap_or_default();
         let reused = std::sync::atomic::AtomicUsize::new(0);
         let found = std::sync::Mutex::new(Vec::new());
-        let walk = Walk { cached: &cached, reused: &reused, found: &found };
+        let walk = Walk { cached: &cached, reused: &reused, found: &found, skip };
         rayon::scope(|scope| scan_dir(root.to_path_buf(), walk, scope));
         let mut results: Vec<(PathBuf, cache::Entry)> = found.into_inner().unwrap_or_default();
         // A stable order, so duplicate class names always resolve the same way.
@@ -302,6 +317,7 @@ struct Walk<'s> {
     cached: &'s HashMap<PathBuf, cache::Entry>,
     reused: &'s std::sync::atomic::AtomicUsize,
     found: &'s std::sync::Mutex<Vec<(PathBuf, cache::Entry)>>,
+    skip: &'s [&'s str],
 }
 
 /// Walks `dir`, indexing its PHP files (from the cache when unchanged) and spawning a task
@@ -313,7 +329,9 @@ fn scan_dir<'s>(dir: PathBuf, walk: Walk<'s>, scope: &rayon::Scope<'s>) {
         let Ok(file_type) = entry.file_type() else { continue };
         let path = entry.path();
         if file_type.is_dir() {
-            if !SKIP_DIRS.contains(&entry.file_name().to_string_lossy().as_ref()) {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if !SKIP_DIRS.contains(&name.as_ref()) && !walk.skip.contains(&name.as_ref()) {
                 scope.spawn(move |scope| scan_dir(path, walk, scope));
             }
             continue;
@@ -342,6 +360,32 @@ fn scan_dir<'s>(dir: PathBuf, walk: Walk<'s>, scope: &rayon::Scope<'s>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_pass_reads_the_project_and_skips_its_dependencies() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "phpcraft-phase-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let write = |path: &str, body: &str| {
+            let full = root.join(path);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(full, body).unwrap();
+        };
+        write("app/Own.php", "<?php namespace App; class Own {}");
+        write("vendor/lib/Dep.php", "<?php namespace Dep; class Dep {}");
+
+        let own = Index::scan_cached_skipping(&root, None, DEPENDENCY_DIRS);
+        assert!(own.class("App\\Own").is_some());
+        assert!(own.class("Dep\\Dep").is_none(), "vendor is left for the second pass");
+
+        let full = Index::scan_cached(&root, None);
+        assert!(full.class("Dep\\Dep").is_some());
+        let _ = fs::remove_dir_all(&root);
+    }
 
     fn index_of(files: &[(&str, &str)]) -> Index {
         let mut index = Index::new();
