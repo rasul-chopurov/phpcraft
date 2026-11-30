@@ -1398,6 +1398,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::replace_in_files))
             .on_action(cx.listener(Self::structural_search))
             .on_action(cx.listener(Self::search_everywhere))
+            .on_action(cx.listener(Self::command_palette))
             .on_action(cx.listener(Self::go_to_file))
             .on_action(cx.listener(Self::go_to_class))
             .on_action(cx.listener(Self::go_to_symbol))

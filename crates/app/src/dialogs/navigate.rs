@@ -339,6 +339,19 @@ impl NavigateDialog {
                 section(&self.sources.recent, 500).collect()
             }
             NavMode::All => {
+                // A `>` in front narrows the same field to actions, the way a command palette
+                // works, so the actions never have to be found among thousands of classes.
+                if let Some(rest) = query.trim_start().strip_prefix('>') {
+                    let rest = rest.trim_start().trim();
+                    let actions: Vec<NavItem> = self.sources.actions.iter().cloned().collect();
+                    let mut rows = vec![Row::Header(crate::i18n::tr("Actions"))];
+                    rows.extend(
+                        Self::ranked(&actions, rest, LIMIT)
+                            .into_iter()
+                            .map(|(item, positions)| Row::Item(item, positions)),
+                    );
+                    return rows;
+                }
                 if query.trim().is_empty() {
                     let mut rows = vec![Row::Header(crate::i18n::tr("Recent Files"))];
                     rows.extend(section(&self.sources.recent, PER_SECTION));
@@ -474,7 +487,9 @@ impl Render for NavigateDialog {
         let rows = self.rows(cx);
         let item_count = rows.iter().filter(|r| matches!(r, Row::Item(..))).count();
         let selected = self.selected.min(item_count.saturating_sub(1));
-        let tabs = if self.mode.is_single() {
+        let tabs = if self.mode == NavMode::Actions {
+            Vec::new()
+        } else if self.mode.is_single() {
             vec![self.mode]
         } else {
             NavMode::TABS.to_vec()

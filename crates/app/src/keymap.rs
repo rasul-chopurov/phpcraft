@@ -207,7 +207,7 @@ const DEFAULTS: &[Default] = &[
     ),
     both("secondary-e", "workspace::RecentFiles", None),
     per("cmd-l", "ctrl-g", "workspace::GoToLine", None),
-    both("secondary-shift-a", "workspace::SearchEverywhere", None),
+    both("secondary-shift-a", "workspace::CommandPalette", None),
     both("secondary-w", "workspace::CloseTab", None),
     // Zoom: ⌘+ / ⌘− resize the editor font (⇧ is implicit when the layout needs it for "+"),
     // ⇧⌘0 restores the default — ⌘0 stays free for the Commit tool window.

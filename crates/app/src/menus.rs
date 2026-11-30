@@ -139,6 +139,7 @@ pub fn set(cx: &mut App) {
             "Navigate",
             &[
                 Some(("Search Everywhere", "workspace::SearchEverywhere")),
+                Some(("Command Palette…", "workspace::CommandPalette")),
                 Some(("Class…", "workspace::GoToClass")),
                 Some(("File…", "workspace::GoToFile")),
                 Some(("Symbol…", "workspace::GoToSymbol")),

@@ -89,7 +89,8 @@ bundled as data — its name appears only where that license requires attributio
 
 Editor (multi-caret, folding, soft wrap, smart pairs, bookmarks, extend selection, templates,
 font zoom with ⌘+ / ⌘− / ⌘+scroll, draggable scrollbar with problem marks), search (Find and
-Replace in Files, structural search with `$A$` holes, ⌥⌘F),
+Replace in Files, structural search with `$A$` holes, ⌥⌘F, a command palette on ⌘⇧A and
+a `>` prefix in Search Everywhere),
 PHP intelligence (completion with auto-import, goto, find usages, rename, move class, extract / introduce /
 inline / safe delete, generate, quick doc, parameter info, hierarchy, call hierarchy,
 inspections + PHPStan/Psalm/PHPCS, spell checking of comments and strings (`typo`, ⌥↵ suggestions / save to dictionary), intentions, bundled PHP stubs), Laravel (string navigation,

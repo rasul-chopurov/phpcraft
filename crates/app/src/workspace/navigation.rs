@@ -24,6 +24,7 @@ actions!(
         ReplaceInFiles,
         StructuralSearch,
         SearchEverywhere,
+        CommandPalette,
         GoToFile,
         GoToClass,
         GoToSymbol,
@@ -94,6 +95,7 @@ impl Workspace {
             target: NavTarget::Action(action),
         };
         vec![
+            action("Command Palette…", "⇧⌘A", Box::new(CommandPalette)),
             action("Find in Files", "⇧⌘F", Box::new(FindInFiles)),
             action("Replace in Files", "⇧⌘R", Box::new(ReplaceInFiles)),
             action("Structural Search", "⌥⌘F", Box::new(StructuralSearch)),
@@ -255,6 +257,17 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.open_navigate(NavMode::All, window, cx);
+    }
+
+    /// A palette of actions only: the same field as Search Everywhere, without the files,
+    /// classes and symbols that bury them in a large project.
+    pub(super) fn command_palette(
+        &mut self,
+        _: &CommandPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_navigate(NavMode::Actions, window, cx);
     }
 
     pub(super) fn go_to_file(&mut self, _: &GoToFile, window: &mut Window, cx: &mut Context<Self>) {

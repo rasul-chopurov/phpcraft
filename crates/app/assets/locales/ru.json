@@ -840,6 +840,8 @@
     "SQL Server": "SQL Server",
     "Redis": "Redis",
     "{}  {}  ·  drag to another edge": "{}  {}  ·  перетащите к другой стороне",
-    "Hide": "Скрыть"
+    "Hide": "Скрыть",
+    "Command Palette…": "Палитра команд…",
+    "Command Palette": "Палитра команд"
   }
 }
