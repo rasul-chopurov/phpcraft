@@ -838,6 +838,8 @@
     "PostgreSQL": "PostgreSQL",
     "SQLite": "SQLite",
     "SQL Server": "SQL Server",
-    "Redis": "Redis"
+    "Redis": "Redis",
+    "{}  {}  ·  drag to another edge": "{}  {}  ·  перетащите к другой стороне",
+    "Hide": "Скрыть"
   }
 }

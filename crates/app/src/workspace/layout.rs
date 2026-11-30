@@ -388,7 +388,7 @@ impl Workspace {
             .when(changes > 0, |d| {
                 d.child(div().absolute().top(px(2.)).right(px(2.)).size(px(6.)).rounded_full().bg(theme::accent()))
             })
-            .tooltip(tooltip(format!("{}  {}  ·  drag to another edge", tool.title(), tool.shortcut())))
+            .tooltip(tooltip(crate::i18n::trf("{}  {}  ·  drag to another edge", &[&tool.title(), &tool.shortcut()])))
             .on_click(cx.listener(move |this, _, window, cx| this.toggle_tool(tool, window, cx)));
         button = button.on_drag(DraggedTool(tool), |drag, _, _, cx| cx.new(|_| DragPreview(drag.0)));
         button.into_any_element()
@@ -515,7 +515,7 @@ impl Workspace {
                         .cursor_pointer()
                         .hover(|d| d.bg(theme::hover()))
                         .child("—")
-                        .tooltip(tooltip("Hide"))
+                        .tooltip(tooltip(crate::i18n::tr("Hide")))
                         .on_click(cx.listener(move |this, _, window, cx| this.toggle_tool(tool, window, cx))),
                 )
         });
