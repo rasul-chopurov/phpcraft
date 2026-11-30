@@ -344,6 +344,26 @@ impl Intel {
         }
     }
 
+    /// The gutter's two analysis marks from **one** parse: the inheritance arrows and the
+    /// routes that dispatch here. They are recomputed on every keystroke, and parsing the
+    /// file twice for them was the largest cost left in the editor.
+    pub fn gutter_marks(
+        &self,
+        path: &Path,
+        source: &str,
+    ) -> (Vec<php_analysis::InheritanceMark>, Vec<(usize, Vec<(String, Location)>)>) {
+        let routes = if self.is_laravel() { Some(self.route_refs()) } else { None };
+        let Some(doc) = Document::parse(path, source) else { return (Vec::new(), Vec::new()) };
+        let inheritance = if self.is_ready() {
+            let index = self.index.read().unwrap();
+            php_analysis::inheritance_marks(&doc, &index)
+        } else {
+            Vec::new()
+        };
+        let routes = routes.map(|routes| Self::route_marks_in(&doc, source, &routes)).unwrap_or_default();
+        (inheritance, routes)
+    }
+
     /// Lines of `source` (classes and methods) that routes dispatch to, with each route's
     /// label and location: the controller gutter marks.
     pub fn route_marks(&self, path: &Path, source: &str) -> Vec<(usize, Vec<(String, Location)>)> {
@@ -352,6 +372,15 @@ impl Intel {
         }
         let routes = self.route_refs();
         let Some(doc) = Document::parse(path, source) else { return Vec::new() };
+        Self::route_marks_in(&doc, source, &routes)
+    }
+
+    /// The route marks of an already parsed file.
+    fn route_marks_in(
+        doc: &Document,
+        source: &str,
+        routes: &[laravel::route_refs::RouteRef],
+    ) -> Vec<(usize, Vec<(String, Location)>)> {
         let mut marks = Vec::new();
         for class in &doc.symbols.classes {
             let ours: Vec<&laravel::route_refs::RouteRef> = routes.iter().filter(|r| r.controller.eq_ignore_ascii_case(&class.fqn)).collect();

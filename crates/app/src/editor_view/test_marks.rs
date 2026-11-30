@@ -35,24 +35,40 @@ impl EditorView {
         }
     }
 
+    /// Both analysis marks of the gutter — inheritance arrows and route marks — from one
+    /// parse, cached per buffer version. They are asked for on every paint, and parsing the
+    /// file twice for them was the largest cost left after highlighting became incremental.
+    fn intel_marks(&mut self) -> (Vec<(usize, usize, bool, bool)>, Vec<(usize, Vec<(String, php_index::Location)>)>) {
+        let version = self.buffer.version();
+        let stale = self.inheritance.as_ref().is_none_or(|(v, _)| *v != version) || self.routes.as_ref().is_none_or(|(v, _)| *v != version);
+        if stale {
+            let (marks, routes) = match self.path() {
+                Some(path) if self.buffer.is_php() && !self.plain => {
+                    let text = self.buffer.text();
+                    let (marks, routes) = self.intel.gutter_marks(&path, &text);
+                    let lines = marks
+                        .into_iter()
+                        .map(|m| (self.buffer.char_to_line_col(self.buffer.byte_to_char(m.range.start)).0, m.range.start, m.overrides, m.overridden))
+                        .collect();
+                    (lines, routes)
+                }
+                _ => (Vec::new(), Vec::new()),
+            };
+            // Without an index the arrows are missing, not final: asking again on the next
+            // paint is what makes them appear once indexing has finished.
+            let marks_version = if self.intel.is_ready() { version } else { u64::MAX };
+            self.inheritance = Some((marks_version, marks));
+            self.routes = Some((version, routes));
+        }
+        (
+            self.inheritance.as_ref().map(|(_, l)| l.clone()).unwrap_or_default(),
+            self.routes.as_ref().map(|(_, l)| l.clone()).unwrap_or_default(),
+        )
+    }
+
     /// Methods with an inheritance mark: (line, name byte offset, overrides, overridden).
     pub(super) fn inheritance_lines(&mut self) -> Vec<(usize, usize, bool, bool)> {
-        let version = self.buffer.version();
-        if self.inheritance.as_ref().is_none_or(|(v, _)| *v != version) {
-            let marks = match self.path() {
-                Some(path) if self.buffer.is_php() && !self.plain && self.intel.is_ready() => {
-                    self.intel.with_doc(&path, &self.buffer.text(), |doc, index| php_analysis::inheritance_marks(doc, index)).unwrap_or_default()
-                }
-                _ => Vec::new(),
-            };
-            let lines = marks
-                .into_iter()
-                .map(|m| (self.buffer.char_to_line_col(self.buffer.byte_to_char(m.range.start)).0, m.range.start, m.overrides, m.overridden))
-                .collect();
-            let version = if self.intel.is_ready() { version } else { u64::MAX };
-            self.inheritance = Some((version, lines));
-        }
-        self.inheritance.as_ref().map(|(_, l)| l.clone()).unwrap_or_default()
+        self.intel_marks().0
     }
 
     /// A click on ↑ / ↓: the overridden method, or the overriding ones.
@@ -68,17 +84,9 @@ impl EditorView {
         true
     }
 
-    /// Lines with a ⇄ route mark, cached per buffer version.
+    /// Lines with a ⇄ route mark, from the same parse as the inheritance marks.
     pub(super) fn route_lines(&mut self) -> Vec<(usize, Vec<(String, php_index::Location)>)> {
-        let version = self.buffer.version();
-        if self.routes.as_ref().is_none_or(|(v, _)| *v != version) {
-            let marks = match self.path() {
-                Some(path) if self.buffer.is_php() && !self.plain => self.intel.route_marks(&path, &self.buffer.text()),
-                _ => Vec::new(),
-            };
-            self.routes = Some((version, marks));
-        }
-        self.routes.as_ref().map(|(_, m)| m.clone()).unwrap_or_default()
+        self.intel_marks().1
     }
 
     /// A click on ⇄: the route (or a menu of them).
