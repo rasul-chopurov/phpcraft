@@ -158,6 +158,29 @@ pub struct Workspace {
     last_disk_scan: Option<std::time::Instant>,
 }
 
+/// A tab dragged inside the tab bar: the index it had when the drag started.
+#[derive(Clone)]
+pub(super) struct DraggedTab(pub(super) usize);
+
+/// What follows the cursor while a tab is dragged.
+struct TabDrag(SharedString);
+
+impl gpui::Render for TabDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .rounded_md()
+            .bg(theme::tab_active())
+            .border_1()
+            .border_color(theme::accent())
+            .text_size(px(12.))
+            .child(self.0.clone())
+    }
+}
+
 impl Workspace {
     pub fn new(project: Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // Opens the project folder (`.phpcraft`) with its own `.gitignore`, so settings the
@@ -604,6 +627,7 @@ impl Workspace {
         let tabs = self.tabs.iter().enumerate().map(|(ix, tab)| {
             let buffer = &tab.read(cx).buffer;
             let title: SharedString = buffer.title().into();
+            let drag_title = title.clone();
             let dirty = buffer.is_dirty();
             let icon = file_icon(&buffer.title(), false, false);
             let active = ix == self.active;
@@ -646,6 +670,10 @@ impl Workspace {
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, window, cx| this.close_tab_at(ix, window, cx))),
                 )
+                // Drag a tab onto another one to put it there; the drop target shows the gap.
+                .on_drag(DraggedTab(ix), move |_, _, _, cx| cx.new(|_| TabDrag(drag_title.clone())))
+                .drag_over::<DraggedTab>(|style, _, _, _| style.bg(theme::selection()))
+                .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| this.move_tab(dragged.0, ix, cx)))
                 .on_click(cx.listener(move |this, _, window, cx| this.activate(ix, window, cx)))
                 // Middle click closes, the way every browser and editor does it.
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _, window, cx| this.close_tab_at(ix, window, cx)))

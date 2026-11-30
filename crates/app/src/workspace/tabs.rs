@@ -41,6 +41,25 @@ impl Workspace {
         self.tabs.get(ix).and_then(|t| t.read(cx).buffer.path().map(|p| p.to_path_buf()))
     }
 
+    /// Puts the tab at `from` where `to` is; the active tab keeps pointing at the same file.
+    pub(super) fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        if from == to || from >= self.tabs.len() || to >= self.tabs.len() {
+            return;
+        }
+        let tab = self.tabs.remove(from);
+        self.tabs.insert(to, tab);
+        self.active = if self.active == from {
+            to
+        } else if from < self.active && to >= self.active {
+            self.active - 1
+        } else if from > self.active && to <= self.active {
+            self.active + 1
+        } else {
+            self.active
+        };
+        cx.notify();
+    }
+
     pub(super) fn is_pinned(&self, ix: usize, cx: &gpui::App) -> bool {
         self.tab_path(ix, cx).is_some_and(|p| self.pinned.contains(&p))
     }
