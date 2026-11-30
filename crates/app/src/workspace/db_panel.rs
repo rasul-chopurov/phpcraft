@@ -378,7 +378,7 @@ impl Workspace {
     }
 
     pub(super) fn render_database(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let icon_button = |id: &'static str, glyph: Icon, tip: &'static str| {
+        let icon_button = |id: &'static str, glyph: Icon, tip: gpui::SharedString| {
             div()
                 .id(id)
                 .size(px(24.))
@@ -397,25 +397,25 @@ impl Workspace {
             .gap_0p5()
             .px_2()
             .py_1()
-            .child(icon_button("db-add", Icon::plus, "New data source").on_click(cx.listener(|this, _, _, cx| {
+            .child(icon_button("db-add", Icon::plus, tr("New data source")).on_click(cx.listener(|this, _, _, cx| {
                 this.db.add_menu = !this.db.add_menu;
                 cx.notify();
             })))
-            .child(icon_button("db-edit", Icon::settings, "Data source properties").on_click(cx.listener(|this, _, window, cx| {
+            .child(icon_button("db-edit", Icon::settings, tr("Data source properties")).on_click(cx.listener(|this, _, window, cx| {
                 if let Some(source) = this.db.selected.clone().and_then(|id| this.source(&id)) {
                     let password = load_password(this.project.root(), &source.id);
                     this.open_source_dialog(source, password, window, cx);
                 }
             })))
-            .child(icon_button("db-remove", Icon::minus, "Remove data source").on_click(cx.listener(|this, _, _, cx| this.remove_selected_source(cx))))
-            .child(icon_button("db-refresh", Icon::refresh, "Refresh").on_click(cx.listener(|this, _, _, cx| this.refresh_db(cx))))
-            .child(icon_button("db-import", Icon::upload, "Import a .sql file…").on_click(cx.listener(|this, _, _, cx| this.import_sql_file(cx))))
-            .child(icon_button("db-export", Icon::download, "Export to SQL (mysqldump / pg_dump / sqlite3)").on_click(cx.listener(|this, _, _, cx| this.export_selected(cx))))
+            .child(icon_button("db-remove", Icon::minus, tr("Remove data source")).on_click(cx.listener(|this, _, _, cx| this.remove_selected_source(cx))))
+            .child(icon_button("db-refresh", Icon::refresh, tr("Refresh")).on_click(cx.listener(|this, _, _, cx| this.refresh_db(cx))))
+            .child(icon_button("db-import", Icon::upload, tr("Import a .sql file…")).on_click(cx.listener(|this, _, _, cx| this.import_sql_file(cx))))
+            .child(icon_button("db-export", Icon::download, tr("Export to SQL (mysqldump / pg_dump / sqlite3)")).on_click(cx.listener(|this, _, _, cx| this.export_selected(cx))))
             .child(div().flex_1())
-            .child(icon_button("db-console", Icon::play, "Open a console in the editor (⌘↵ runs)").on_click(cx.listener(|this, _, window, cx| this.open_console_in_editor(window, cx))));
+            .child(icon_button("db-console", Icon::play, tr("Open a console in the editor (⌘↵ runs)")).on_click(cx.listener(|this, _, window, cx| this.open_console_in_editor(window, cx))));
         let add_menu = self.db.add_menu.then(|| {
             let item = |id: &'static str, label: &'static str| {
-                div().id(id).px_3().h(px(24.)).flex().items_center().rounded_md().cursor_pointer().text_color(theme::ui_text()).hover(|d| d.bg(theme::selection())).child(label)
+                div().id(id).px_3().h(px(24.)).flex().items_center().rounded_md().cursor_pointer().text_color(theme::ui_text()).hover(|d| d.bg(theme::selection())).child(crate::i18n::tr(label))
             };
             let mut menu = div().mx_2().mb_1().p_1().rounded_md().border_1().border_color(theme::border_strong()).bg(theme::panel_bg()).text_size(px(13.));
             for driver in Driver::ALL {

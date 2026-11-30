@@ -826,6 +826,18 @@
     "{} commit(s) to pull · compare": "{} коммит(ов) к получению · сравнить",
     "Switch to {} line endings": "Переключить на переводы строк {}",
     "Spaces: {}": "Отступ: {}",
-    "Tab": "Таб"
+    "Tab": "Таб",
+    "New data source": "Новый источник данных",
+    "Data source properties": "Свойства источника данных",
+    "Remove data source": "Удалить источник данных",
+    "Export to SQL (mysqldump / pg_dump / sqlite3)": "Экспорт в SQL (mysqldump / pg_dump / sqlite3)",
+    "Open a console in the editor (⌘↵ runs)": "Консоль в редакторе (⌘↵ — выполнить)",
+    "Add Application Database…": "Добавить базу приложения…",
+    "Import from .env": "Импорт из .env",
+    "MySQL": "MySQL",
+    "PostgreSQL": "PostgreSQL",
+    "SQLite": "SQLite",
+    "SQL Server": "SQL Server",
+    "Redis": "Redis"
   }
 }
