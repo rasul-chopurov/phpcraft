@@ -128,8 +128,13 @@ sync and import (VS Code / Zed).
   download and rename/delete on the server, module kinds and `module:delete`, Git history and
   status made fast on Windows, the HTTP response panel, watch expressions in the debugger, and
   typing in large PHP files that costs 0.34 ms a keystroke instead of 21 ms.
+  **0.7.0-alpha**: Git branch work (upstream badges with incoming and outgoing commit lists,
+  branch-to-branch comparison, a right-click branch menu), a Composer dependency window,
+  a command palette on ⌘⇧A, EXPLAIN / `.sql` import / CSV export in the Database window,
+  a crash log, a two-pass index scan, typing at 0.34 ms a keystroke, drag-reordered tabs,
+  a clickable line-ending cell and drag-to-stage in the Commit panel.
 - Releases are built for **macOS and Windows only** (the user paused Linux builds; the site
-  doesn't list Linux). `Cargo.toml` version is `0.6.1-alpha`.
+  doesn't list Linux). `Cargo.toml` version is `0.7.0-alpha`.
 
 ### Next steps: known gaps / ideas
 
