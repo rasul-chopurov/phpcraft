@@ -107,6 +107,32 @@ fn change_color(change: git::Change) -> gpui::Hsla {
 /// First page of the history; the window grows it on demand.
 pub(crate) const DEFAULT_LOG_LIMIT: usize = 300;
 
+/// A file row dragged inside the commit panel: dropping an unversioned one on the Changes
+/// group stages it, which is the gesture every other Git client offers.
+#[derive(Clone)]
+pub(super) struct DraggedGitFile {
+    pub path: String,
+    pub untracked: bool,
+}
+
+struct GitFileDrag(SharedString);
+
+impl gpui::Render for GitFileDrag {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .rounded_md()
+            .bg(theme::tab_active())
+            .border_1()
+            .border_color(theme::accent())
+            .text_size(px(11.5))
+            .child(self.0.clone())
+    }
+}
+
 impl Workspace {
     /// Polls `git status` every few seconds while the window is open.
     pub(crate) fn start_git_polling(&mut self, cx: &mut Context<Self>) {
@@ -498,6 +524,35 @@ impl Workspace {
         self.show_modal(dialog, window, cx);
     }
 
+    /// Drops a dragged file into the index; the panel refreshes when Git answers.
+    pub(super) fn stage_file(&mut self, path: String, cx: &mut Context<Self>) {
+        let Some(root) = self.intel.repo().map(|repo| repo.root().to_path_buf()) else { return };
+        let files = vec![path];
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let Some(repo) = git::Repo::discover(&root) else {
+                        return Err("Not a Git repository".to_string());
+                    };
+                    repo.stage(&files)
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if let Err(err) = result {
+                    this.output = Some(super::tools::Output {
+                        title: crate::i18n::tr("Git").to_string(),
+                        text: err,
+                        running: false,
+                        ok: false,
+                    });
+                }
+                this.refresh_git(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(super) fn render_commit_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let file_row = |ix: usize, file: &git::FileStatus, cx: &mut Context<Self>| {
                 let included = !self.git.excluded.contains(&file.path);
@@ -543,6 +598,13 @@ impl Workspace {
                             .child(SharedString::from(if folder { format!("{name}/") } else { name.to_string() })),
                     )
                     .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_size(px(11.)).text_color(theme::muted()).child(SharedString::from(dir.to_string())))
+                    .on_drag(
+                        DraggedGitFile { path: file.path.clone(), untracked: file.change == git::Change::Untracked },
+                        |dragged, _, _, cx| {
+                            let name = SharedString::from(dragged.path.trim_end_matches('/').to_string());
+                            cx.new(|_| GitFileDrag(name))
+                        },
+                    )
                     .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                         if folder {
                             // Nothing to diff: show the folder where it lives.
@@ -591,6 +653,14 @@ impl Workspace {
                     .rounded_md()
                     .cursor_pointer()
                     .hover(|d| d.bg(theme::hover()))
+                    .when(group == "changes", |d| {
+                        d.drag_over::<DraggedGitFile>(|style, _, _, _| style.bg(theme::selection()))
+                            .on_drop(cx.listener(|this, dragged: &DraggedGitFile, _, cx| {
+                                if dragged.untracked {
+                                    this.stage_file(dragged.path.clone(), cx);
+                                }
+                            }))
+                    })
                     .child(div().w(px(10.)).text_size(px(9.)).text_color(theme::muted()).child(if collapsed { "▶" } else { "▼" }))
                     .child(
                         div()

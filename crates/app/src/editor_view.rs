@@ -922,11 +922,32 @@ impl EditorView {
             self.changed(cx);
             return;
         }
-        if self.is_selecting
-            && let Some(ix) = self.char_for_position(event.position)
-        {
-            self.buffer.move_to(ix, true);
-            self.changed(cx);
+        if self.is_selecting {
+            // A drag that leaves the view keeps selecting: the pointer is pinned to the edge,
+            // the text scrolls a line per event, and the caret follows. Without this the
+            // selection froze as soon as the pointer crossed the first or last visible line.
+            let mut position = event.position;
+            if let Some(layout) = &self.layout {
+                let bounds = layout.bounds;
+                let bottom = bounds.origin.y + bounds.size.height;
+                let step = Self::line_height();
+                if position.y < bounds.origin.y {
+                    self.scroll_y = (self.scroll_y - step).clamp(px(0.), self.scroll_max);
+                    position.y = bounds.origin.y;
+                    cx.notify();
+                } else if position.y > bottom {
+                    self.scroll_y = (self.scroll_y + step).clamp(px(0.), self.scroll_max);
+                    position.y = bottom - px(1.);
+                    cx.notify();
+                }
+                let left = bounds.origin.x + layout.text_x;
+                let right = bounds.origin.x + bounds.size.width - px(1.);
+                position.x = position.x.clamp(left, right);
+            }
+            if let Some(ix) = self.char_for_position(position) {
+                self.buffer.move_to(ix, true);
+                self.changed(cx);
+            }
         }
     }
 

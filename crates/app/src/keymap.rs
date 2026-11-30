@@ -93,6 +93,11 @@ const DEFAULTS: &[Default] = &[
     both("secondary-z", "editor::Undo", ED),
     per("cmd-shift-z", "ctrl-shift-z", "editor::Redo", ED),
     both("secondary-/", "editor::ToggleComment", ED),
+    // A Russian layout puts `/` on a shifted key: the physical slash arrives as `.` or `,`,
+    // so the same command answers there instead of falling through to folding.
+    both("secondary-shift-/", "editor::ToggleComment", ED),
+    both("secondary-shift-.", "editor::ToggleComment", ED),
+    both("secondary-shift-,", "editor::ToggleComment", ED),
     both("secondary-d", "editor::DuplicateLine", ED),
     per("cmd-backspace", "ctrl-y", "editor::DeleteLine", ED),
     both("alt-shift-up", "editor::MoveLineUp", ED),
