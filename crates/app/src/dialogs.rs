@@ -242,7 +242,13 @@ pub(crate) fn button(id: &'static str, text: &'static str, primary: bool) -> gpu
     div()
         .id(id)
         .px_3()
-        .py_1()
+        .h(px(28.))
+        // One minimum width for every dialog button: footers line up between dialogs, and a
+        // two-word label no longer pushes the row into a different shape than a one-word one.
+        .min_w(px(88.))
+        .flex()
+        .items_center()
+        .justify_center()
         .rounded_sm()
         .cursor_pointer()
         // Both branches name their text colour: a div without one inherits the window's
