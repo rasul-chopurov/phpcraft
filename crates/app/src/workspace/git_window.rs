@@ -141,9 +141,12 @@ impl Workspace {
                 } else {
                     theme::ui_text()
                 };
+                let is_remote = !self.git.branches.0.iter().any(|b| b == branch);
                 let branch = branch.clone();
                 let checkout = branch.clone();
                 let compare = branch.clone();
+                let menu_branch = branch.clone();
+                let menu_remote = is_remote;
                 out.push(
                     div()
                         .id(SharedString::from(id.clone()))
@@ -183,6 +186,12 @@ impl Workspace {
                                 this.filter_branch(branch.clone(), cx);
                             }
                         }))
+                        .on_mouse_down(
+                            gpui::MouseButton::Right,
+                            cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                                this.open_branch_menu(menu_branch.clone(), menu_remote, event.position, cx);
+                            }),
+                        )
                         .into_any_element(),
                 );
             }

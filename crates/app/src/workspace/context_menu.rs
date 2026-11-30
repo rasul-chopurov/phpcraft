@@ -42,6 +42,16 @@ pub(super) enum MenuCommand {
     Action(&'static str),
     /// Laravel ▸ Delete Module… for the folder `Modules/<name>`.
     DeleteModule(String),
+    /// A git command picked in the branch tree.
+    Git(GitCommand),
+    /// Branch tree ▸ Delete…: asked once, then deleted.
+    DeleteBranch(String),
+    /// Branch tree ▸ Compare with Current.
+    CompareBranch(String),
+    /// Branch tree ▸ Show in Log.
+    FilterBranch(String),
+    /// Any git invocation the menu knows the arguments for.
+    RawGit { title: String, args: Vec<String> },
 }
 
 type Items = Vec<Option<(&'static str, &'static str, MenuCommand, bool)>>;
@@ -151,18 +161,74 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Right-click on a branch in the Git window: what PhpStorm offers there, minus the dialogs
+    /// this window already has (rename goes through the branch dialog).
+    pub(super) fn open_branch_menu(&mut self, branch: String, is_remote: bool, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let short = branch.split_once('/').map(|(_, rest)| rest.to_string()).unwrap_or_else(|| branch.clone());
+        let items: Items = vec![
+            Some(("Checkout", "", MenuCommand::Git(GitCommand::Checkout(branch.clone())), !is_remote)),
+            Some((
+                "Checkout as Local Branch",
+                "",
+                MenuCommand::RawGit {
+                    title: crate::i18n::trf("Checkout {} as a local branch", &[&short]).to_string(),
+                    args: vec!["checkout".to_string(), "-b".to_string(), short, branch.clone()],
+                },
+                is_remote,
+            )),
+            None,
+            Some(("Merge into Current", "", MenuCommand::Git(GitCommand::Merge(branch.clone())), true)),
+            Some((
+                "Rebase Current onto This",
+                "",
+                MenuCommand::RawGit {
+                    title: crate::i18n::trf("Rebase onto {}", &[&branch]).to_string(),
+                    args: vec!["rebase".to_string(), branch.clone()],
+                },
+                true,
+            )),
+            Some(("Compare with Current", "", MenuCommand::CompareBranch(branch.clone()), true)),
+            None,
+            Some(("Fetch", "", MenuCommand::Git(GitCommand::Fetch), true)),
+            Some(("Pull", "", MenuCommand::Git(GitCommand::Pull), !is_remote)),
+            Some(("Push", "", MenuCommand::Git(GitCommand::Push), !is_remote)),
+            None,
+            Some(("Show in Log", "", MenuCommand::FilterBranch(branch.clone()), true)),
+            Some(("Delete…", "", MenuCommand::DeleteBranch(branch), !is_remote)),
+        ];
+        self.context_menu = Some(ContextMenu { position, items, submenu: None });
+        cx.notify();
+    }
+
     fn run_menu_command(&mut self, command: MenuCommand, window: &mut Window, cx: &mut Context<Self>) {
-        if let MenuCommand::Submenu(ix, items) = command {
-            if let Some(menu) = self.context_menu.as_mut() {
-                menu.submenu = Some((ix, items));
-            }
-            cx.notify();
-            return;
-        }
-        self.context_menu = None;
         let root = self.project.root().to_path_buf();
         let relative = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().replace('\\', "/");
         match command {
+            MenuCommand::Git(command) => self.run_git(command, cx),
+            MenuCommand::RawGit { title, args } => {
+                self.run_git(GitCommand::Raw { title, args, changes_files: false }, cx);
+            }
+            MenuCommand::DeleteBranch(branch) => {
+                let message = crate::i18n::trf("Delete the branch {}?", &[&branch]).to_string();
+                let dialog = cx.new(|cx| ConfirmDialog::new(message, GitCommand::Delete(branch), window, cx));
+                self.show_modal(dialog, window, cx);
+            }
+            MenuCommand::CompareBranch(branch) => {
+                if let Some(current) = self.git.branch.clone() {
+                    self.compare_branches(&current, &branch, window, cx);
+                } else {
+                    self.output = Some(super::tools::Output {
+                        title: crate::i18n::tr("Compare").to_string(),
+                        text: crate::i18n::tr("Check out a branch first").to_string(),
+                        running: false,
+                        ok: false,
+                    });
+                }
+            }
+            MenuCommand::FilterBranch(branch) => {
+                self.git.filter_branch = branch;
+                self.refresh_log(cx);
+            }
             MenuCommand::File(FileOp::FromTemplate(dir, template)) if !template.needs_name() => {
                 self.apply_file_op(FileOp::FromTemplate(dir, template), "", window, cx);
             }

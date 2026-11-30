@@ -850,6 +850,14 @@
     "No packages match.": "Нет подходящих пакетов.",
     "Update All": "Обновить все",
     "{} packages · {} dev · {} not installed": "пакетов: {} · dev: {} · не установлено: {}",
-    "Composer Dependencies…": "Зависимости Composer…"
+    "Composer Dependencies…": "Зависимости Composer…",
+    "Checkout as Local Branch": "Создать локальную ветку",
+    "Merge into Current": "Слить в текущую",
+    "Rebase Current onto This": "Перебазировать текущую на эту",
+    "Compare with Current": "Сравнить с текущей",
+    "Show in Log": "Показать в истории",
+    "Delete the branch {}?": "Удалить ветку {}?",
+    "Checkout {} as a local branch": "Переключиться на {} как на локальную ветку",
+    "Rebase onto {}": "Перебазировать на {}"
   }
 }
