@@ -613,6 +613,14 @@ impl Workspace {
         }
         match event {
             DialogEvent::Run { .. } | DialogEvent::RunAnything(_) | DialogEvent::EditRunConfigurations | DialogEvent::FileOp { .. } | DialogEvent::DataSourceSaved { .. } | DialogEvent::Confirmed(_) => {}
+            DialogEvent::ComposerUpdate(name) => {
+                self.dismiss_modal(window, cx);
+                self.run_composer(&format!("update {name}"), cx);
+            }
+            DialogEvent::ComposerUpdateAll => {
+                self.dismiss_modal(window, cx);
+                self.run_composer("update", cx);
+            }
             DialogEvent::Dismiss => {
                 self.dismiss_modal(window, cx);
                 self.cancel_disk_ask(window, cx);

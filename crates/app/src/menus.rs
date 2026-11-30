@@ -259,6 +259,7 @@ pub fn set(cx: &mut App) {
                     &[
                         Some(("Install", "workspace::ComposerInstall")),
                         Some(("Update", "workspace::ComposerUpdate")),
+                        Some(("Dependencies…", "workspace::ComposerDependencies")),
                         Some(("Require…", "workspace::ComposerRequire")),
                         Some(("Remove…", "workspace::ComposerRemove")),
                         None,

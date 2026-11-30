@@ -1,5 +1,6 @@
 //! Modal dialogs: Laravel Make (code generation) and Artisan command runner.
 
+mod composer_deps;
 mod confirm;
 mod find_files;
 mod git;
@@ -32,6 +33,7 @@ use laravel::artisan::{self, ArtisanCommand};
 use laravel::make::MakeKind;
 use laravel::routes::RouteInfo;
 
+pub use composer_deps::ComposerDepsDialog;
 pub use confirm::ConfirmPrompt;
 pub use find_files::FindInFilesDialog;
 pub use git::{BranchDialog, ConfirmDialog, GitCommand, LocalHistoryDialog};
@@ -73,6 +75,10 @@ actions!(
 );
 
 pub enum DialogEvent {
+    /// A [`ComposerDepsDialog`] asked for one package to be updated.
+    ComposerUpdate(String),
+    /// A [`ComposerDepsDialog`] asked for everything to be updated.
+    ComposerUpdateAll,
     Dismiss,
     /// The chooser picked a generator; open its dialog.
     OpenMakeKind(MakeKind),

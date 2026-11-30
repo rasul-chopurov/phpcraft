@@ -102,7 +102,7 @@ with graph, branches, diff, blame, three-way merge window (BASE pane, line-level
 interactive rebase, cherry-pick, revert, undo commit, shelve, worktrees, remotes, branch tree with
 upstream badges and branch-to-branch comparison),
 Pull Requests (Git ▸ Pull Requests…: list, details, checkout, diff, comment via gh / glab),
-Xdebug debugger (conditional breakpoints, watch expressions, evaluate), Docker services, test runner with results and coverage, Composer menu, HTTP
+Xdebug debugger (conditional breakpoints, watch expressions, evaluate), Docker services, test runner with results and coverage, Composer menu with a dependency window, HTTP
 client (+ cURL / Postman / OpenAPI, history, a response panel with highlighted JSON/XML/HTML and
 saving), database tools (tables, SQL console, EXPLAIN, `.sql` import, CSV export, dump), SFTP deployment (auto upload, per-server picker, drag and drop in both
  directions, folder download, rename/delete on the server, an upload chip in the tab bar, and the

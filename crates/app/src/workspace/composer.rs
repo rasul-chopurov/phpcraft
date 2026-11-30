@@ -9,7 +9,7 @@ use crate::run_configs::{Kind, RunConfig};
 
 actions!(
     workspace,
-    [ComposerInstall, ComposerUpdate, ComposerRequire, ComposerRemove, ComposerDumpAutoload, ComposerValidate, ComposerOutdated, PhpInterpreter]
+    [ComposerInstall, ComposerUpdate, ComposerRequire, ComposerRemove, ComposerDumpAutoload, ComposerValidate, ComposerOutdated, ComposerDependencies, PhpInterpreter]
 );
 
 impl Workspace {
@@ -40,6 +40,14 @@ impl Workspace {
 
     pub(super) fn composer_outdated(&mut self, _: &ComposerOutdated, _: &mut Window, cx: &mut Context<Self>) {
         self.run_composer("outdated --direct", cx);
+    }
+
+    /// Tools ▸ Composer ▸ Dependencies…: every package composer.json asks for with the version
+    /// the lock file installed; Update runs `composer update <name>` in a Run tab.
+    pub(super) fn composer_dependencies(&mut self, _: &ComposerDependencies, window: &mut Window, cx: &mut Context<Self>) {
+        let packages = crate::composer_deps::packages(self.project.root());
+        let dialog = cx.new(|cx| crate::dialogs::ComposerDepsDialog::new(packages, window, cx));
+        self.show_modal(dialog, window, cx);
     }
 
     pub(super) fn composer_require(&mut self, _: &ComposerRequire, window: &mut Window, cx: &mut Context<Self>) {

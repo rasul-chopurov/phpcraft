@@ -842,6 +842,14 @@
     "{}  {}  ·  drag to another edge": "{}  {}  ·  перетащите к другой стороне",
     "Hide": "Скрыть",
     "Command Palette…": "Палитра команд…",
-    "Command Palette": "Палитра команд"
+    "Command Palette": "Палитра команд",
+    "Dependencies…": "Зависимости…",
+    "Composer Dependencies": "Зависимости Composer",
+    "Search packages": "Поиск пакетов",
+    "dev": "dev",
+    "No packages match.": "Нет подходящих пакетов.",
+    "Update All": "Обновить все",
+    "{} packages · {} dev · {} not installed": "пакетов: {} · dev: {} · не установлено: {}",
+    "Composer Dependencies…": "Зависимости Composer…"
   }
 }

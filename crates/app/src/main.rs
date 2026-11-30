@@ -3,6 +3,7 @@
 
 mod bookmarks;
 mod breakpoints;
+mod composer_deps;
 mod config;
 mod crash;
 mod debugger;
