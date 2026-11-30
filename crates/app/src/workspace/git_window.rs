@@ -144,7 +144,8 @@ impl Workspace {
                 let is_remote = !self.git.branches.0.iter().any(|b| b == branch);
                 let branch = branch.clone();
                 let checkout = branch.clone();
-                let compare = branch.clone();
+                let incoming = branch.clone();
+                let outgoing = branch.clone();
                 let menu_branch = branch.clone();
                 let menu_remote = is_remote;
                 out.push(
@@ -173,11 +174,23 @@ impl Workspace {
                                     .hover(|d| d.bg(theme::hover()))
                                     .tooltip(super::layout::tooltip(crate::i18n::trf("{} commit(s) to pull · compare", &[&behind.to_string()])))
                                     .child(SharedString::from(format!("↓{behind}")))
-                                    .on_click(cx.listener(move |this, _, window, cx| this.compare_branch_with_upstream(compare.clone(), window, cx))),
+                                    .on_click(cx.listener(move |this, _, window, cx| this.open_branch_commits(incoming.clone(), false, window, cx))),
                             )
                         })
                         .when(ahead > 0, |d| {
-                            d.child(div().px_1().text_size(px(10.5)).text_color(theme::accent()).child(SharedString::from(format!("↑{ahead}"))))
+                            d.child(
+                                div()
+                                    .id(SharedString::from(format!("{id}#ahead")))
+                                    .px_1()
+                                    .rounded_sm()
+                                    .text_size(px(10.5))
+                                    .text_color(theme::accent())
+                                    .cursor_pointer()
+                                    .hover(|d| d.bg(theme::hover()))
+                                    .tooltip(super::layout::tooltip(crate::i18n::trf("{} commit(s) to push · show", &[&ahead.to_string()])))
+                                    .child(SharedString::from(format!("↑{ahead}")))
+                                    .on_click(cx.listener(move |this, _, window, cx| this.open_branch_commits(outgoing.clone(), true, window, cx))),
+                            )
                         })
                         .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                             if event.click_count() >= 2 {

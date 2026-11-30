@@ -1,5 +1,6 @@
 //! Modal dialogs: Laravel Make (code generation) and Artisan command runner.
 
+mod branch_commits;
 mod composer_deps;
 mod confirm;
 mod find_files;
@@ -33,6 +34,7 @@ use laravel::artisan::{self, ArtisanCommand};
 use laravel::make::MakeKind;
 use laravel::routes::RouteInfo;
 
+pub use branch_commits::BranchCommitsDialog;
 pub use composer_deps::ComposerDepsDialog;
 pub use confirm::ConfirmPrompt;
 pub use find_files::FindInFilesDialog;
@@ -76,6 +78,8 @@ actions!(
 
 pub enum DialogEvent {
     /// A [`ComposerDepsDialog`] asked for one package to be updated.
+    /// A [`BranchCommitsDialog`] row was confirmed: open that commit's diff.
+    ShowCommit(String),
     ComposerUpdate(String),
     /// A [`ComposerDepsDialog`] asked for everything to be updated.
     ComposerUpdateAll,

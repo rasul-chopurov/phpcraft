@@ -858,6 +858,15 @@
     "Show in Log": "Показать в истории",
     "Delete the branch {}?": "Удалить ветку {}?",
     "Checkout {} as a local branch": "Переключиться на {} как на локальную ветку",
-    "Rebase onto {}": "Перебазировать на {}"
+    "Rebase onto {}": "Перебазировать на {}",
+    "No commits.": "Коммитов нет.",
+    "Show Commit": "Показать коммит",
+    "Parent": "Родитель",
+    "{} commit(s) to push to {}": "{} коммит(ов) к отправке в {}",
+    "{} commit(s) to pull from {}": "{} коммит(ов) к получению из {}",
+    "{} commit(s) to push · show": "{} коммит(ов) к отправке · показать",
+    "{} has no files to show": "В коммите {} нет файлов",
+    "commit {}": "коммит {}",
+    "Compare with Upstream": "Сравнить с вышестоящей"
   }
 }

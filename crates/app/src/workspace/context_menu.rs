@@ -38,6 +38,7 @@ pub(super) enum MenuCommand {
     Dock(super::layout::ToolWindow, super::layout::Side),
     HideTool(super::layout::ToolWindow),
     /// Opens a submenu next to the item at this index.
+    #[allow(dead_code)] // the list is built, but the submenu is not opened yet.
     Submenu(usize, Vec<Option<(&'static str, &'static str, MenuCommand, bool)>>),
     Action(&'static str),
     /// Laravel ▸ Delete Module… for the folder `Modules/<name>`.
@@ -48,6 +49,7 @@ pub(super) enum MenuCommand {
     DeleteBranch(String),
     /// Branch tree ▸ Compare with Current.
     CompareBranch(String),
+    CompareUpstream(String),
     /// Branch tree ▸ Show in Log.
     FilterBranch(String),
     /// Any git invocation the menu knows the arguments for.
@@ -188,6 +190,7 @@ impl Workspace {
                 true,
             )),
             Some(("Compare with Current", "", MenuCommand::CompareBranch(branch.clone()), true)),
+            Some(("Compare with Upstream", "", MenuCommand::CompareUpstream(branch.clone()), !is_remote)),
             None,
             Some(("Fetch", "", MenuCommand::Git(GitCommand::Fetch), true)),
             Some(("Pull", "", MenuCommand::Git(GitCommand::Pull), !is_remote)),
@@ -213,6 +216,7 @@ impl Workspace {
                 let dialog = cx.new(|cx| ConfirmDialog::new(message, GitCommand::Delete(branch), window, cx));
                 self.show_modal(dialog, window, cx);
             }
+            MenuCommand::CompareUpstream(branch) => self.compare_branch_with_upstream(branch, window, cx),
             MenuCommand::CompareBranch(branch) => {
                 if let Some(current) = self.git.branch.clone() {
                     self.compare_branches(&current, &branch, window, cx);

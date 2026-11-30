@@ -383,7 +383,30 @@ impl Repo {
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
         // A repository without commits has nothing to log.
         let output = self.git(&refs).unwrap_or_default();
-        let mut commits: Vec<Commit> = output
+        let mut commits = Self::parse_commits(&output);
+        if is_hash {
+            commits.retain(|c| c.hash.starts_with(text));
+        }
+        Ok(commits)
+    }
+
+    /// Commits `to` has and `from` does not (`from..to`), newest first.
+    pub fn commits_between(&self, from: &str, to: &str) -> Vec<Commit> {
+        let range = format!("{from}..{to}");
+        let refs = [
+            "log",
+            "-n",
+            "200",
+            "--topo-order",
+            "--date=format:%d.%m.%y, %H:%M",
+            "--format=%H%x1f%h%x1f%an%x1f%ad%x1f%s%x1f%D%x1f%P%x1e",
+            &range,
+        ];
+        Self::parse_commits(&self.git(&refs).unwrap_or_default())
+    }
+
+    fn parse_commits(output: &str) -> Vec<Commit> {
+        output
             .split('\u{1e}')
             .filter_map(|record| {
                 let mut f = record.trim_start_matches('\n').split('\u{1f}');
@@ -397,11 +420,7 @@ impl Repo {
                     parents: f.next().unwrap_or_default().split_whitespace().map(str::to_string).collect(),
                 })
             })
-            .collect();
-        if is_hash {
-            commits.retain(|c| c.hash.starts_with(text));
-        }
-        Ok(commits)
+            .collect()
     }
 
     pub fn commit_details(&self, hash: &str) -> Option<CommitDetails> {

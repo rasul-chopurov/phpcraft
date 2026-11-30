@@ -113,6 +113,83 @@ impl Workspace {
         self.open_diff_tab(tr("Compare Branches").as_str(), sources, 0, window, cx);
     }
 
+    /// A branch badge: the commits it has over its upstream (to push) or the ones the upstream
+    /// has over it (to pull), in a list whose Enter opens the commit's diff.
+    pub(super) fn open_branch_commits(&mut self, branch: String, outgoing: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((upstream, ahead, behind)) = self.git.tracking.get(&branch).cloned() else {
+            self.compare_note(trf("{} has no upstream to compare with", &[&branch]));
+            return;
+        };
+        let Some(root) = self.intel.repo().map(|repo| repo.root().to_path_buf()) else {
+            self.compare_note(tr("Not a Git repository").to_string());
+            return;
+        };
+        let count = if outgoing { ahead } else { behind };
+        if count == 0 {
+            return;
+        }
+        let (from, to) = if outgoing { (upstream.clone(), branch.clone()) } else { (branch.clone(), upstream.clone()) };
+        let subtitle = if outgoing {
+            trf("{} commit(s) to push to {}", &[&count.to_string(), &upstream])
+        } else {
+            trf("{} commit(s) to pull from {}", &[&count.to_string(), &upstream])
+        };
+        let title = branch.clone();
+        let handle = window.window_handle();
+        cx.spawn(async move |this, cx| {
+            let commits = cx
+                .background_spawn(async move {
+                    let repo = git::Repo::discover(&root);
+                    repo.map(|repo| repo.commits_between(&from, &to)).unwrap_or_default()
+                })
+                .await;
+            let _ = cx.update_window(handle, |_, window, cx| {
+                let _ = this.update(cx, |this, cx| {
+                    let dialog = cx.new(|cx| crate::dialogs::BranchCommitsDialog::new(title, subtitle, commits, window, cx));
+                    this.show_modal(dialog, window, cx);
+                });
+            });
+        })
+        .detach();
+    }
+
+    /// One diff tab per file of a commit, against its parent.
+    pub(super) fn open_commit_diff(&mut self, hash: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(repo) = self.intel.repo().cloned() else {
+            self.compare_note(tr("Not a Git repository").to_string());
+            return;
+        };
+        let files = match repo.commit_files(&hash) {
+            Ok(files) => files,
+            Err(err) => {
+                self.compare_note(err);
+                return;
+            }
+        };
+        if files.is_empty() {
+            self.compare_note(trf("{} has no files to show", &[&hash]));
+            return;
+        }
+        let parent = format!("{hash}^");
+        let subtitle = trf("commit {}", &[&hash.chars().take(8).collect::<String>()]);
+        let sources: Vec<DiffSource> = files
+            .iter()
+            .map(|(_, file)| {
+                let (repo, parent, rev, rel) = (repo.clone(), parent.clone(), hash.clone(), file.clone());
+                let right = rev.clone();
+                DiffSource {
+                    title: file.clone(),
+                    subtitle: format!("{file} · {subtitle}"),
+                    load: Arc::new(move || (repo.show(&parent, &rel).unwrap_or_default(), repo.show(&rev, &rel).unwrap_or_default())),
+                    left_label: tr("Parent").to_string(),
+                    right_label: right,
+                    open_path: None,
+                }
+            })
+            .collect();
+        self.open_diff_tab(tr("Commit").as_str(), sources, 0, window, cx);
+    }
+
     pub(super) fn compare_with_clipboard(&mut self, _: &CompareWithClipboard, window: &mut Window, cx: &mut Context<Self>) {
         let Some((path, text, selected)) = self.active_file_and_text(cx) else { return };
         let clipboard = cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();

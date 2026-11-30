@@ -621,7 +621,12 @@ impl Workspace {
                 self.dismiss_modal(window, cx);
                 self.run_composer("update", cx);
             }
-            DialogEvent::Dismiss => {
+            DialogEvent::ShowCommit(hash) => {
+            let hash = hash.clone();
+            self.dismiss_modal(window, cx);
+            self.open_commit_diff(hash, window, cx);
+        }
+        DialogEvent::Dismiss => {
                 self.dismiss_modal(window, cx);
                 self.cancel_disk_ask(window, cx);
             }
