@@ -364,17 +364,6 @@ impl Intel {
         (inheritance, routes)
     }
 
-    /// Lines of `source` (classes and methods) that routes dispatch to, with each route's
-    /// label and location: the controller gutter marks.
-    pub fn route_marks(&self, path: &Path, source: &str) -> Vec<(usize, Vec<(String, Location)>)> {
-        if !self.is_laravel() {
-            return Vec::new();
-        }
-        let routes = self.route_refs();
-        let Some(doc) = Document::parse(path, source) else { return Vec::new() };
-        Self::route_marks_in(&doc, source, &routes)
-    }
-
     /// The route marks of an already parsed file.
     fn route_marks_in(
         doc: &Document,

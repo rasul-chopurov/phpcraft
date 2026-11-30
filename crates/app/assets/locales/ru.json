@@ -823,6 +823,9 @@
     "{} and {} have no files that differ": "У {} и {} нет различающихся файлов",
     "{} has no upstream to compare with": "У ветки {} нет вышестоящей ветки для сравнения",
     "Check out a branch first": "Сначала переключитесь на ветку",
-    "{} commit(s) to pull · compare": "{} коммит(ов) к получению · сравнить"
+    "{} commit(s) to pull · compare": "{} коммит(ов) к получению · сравнить",
+    "Switch to {} line endings": "Переключить на переводы строк {}",
+    "Spaces: {}": "Отступ: {}",
+    "Tab": "Таб"
   }
 }

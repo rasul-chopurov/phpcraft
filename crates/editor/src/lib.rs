@@ -129,6 +129,16 @@ impl Buffer {
         &self.indent
     }
 
+    /// The line ending the file is written with, read from the first line so the status bar
+    /// never has to materialise the whole text.
+    pub fn line_ending(&self) -> &'static str {
+        if self.rope.len_lines() > 0 && self.rope.line(0).chars().any(|c| c == '\r') {
+            "CRLF"
+        } else {
+            "LF"
+        }
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

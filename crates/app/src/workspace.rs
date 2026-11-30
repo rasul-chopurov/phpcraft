@@ -647,6 +647,8 @@ impl Workspace {
                         .on_click(cx.listener(move |this, _, window, cx| this.close_tab_at(ix, window, cx))),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| this.activate(ix, window, cx)))
+                // Middle click closes, the way every browser and editor does it.
+                .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _, window, cx| this.close_tab_at(ix, window, cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| this.open_tab_menu(ix, event.position, cx)))
         });
         div()
@@ -675,16 +677,39 @@ impl Workspace {
             .when_some(self.render_remote_chip(cx), |d, chip| d.child(div().flex_none().pr_2().child(chip)))
     }
 
+    /// The status bar's line-ending cell: rewrite the buffer with the other ending, the way
+    /// an editor's separator menu does. The buffer stays modified until the file is saved.
+    fn toggle_line_endings(&mut self, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get(self.active).cloned() else { return };
+        let text = tab.read(cx).buffer.text();
+        let target = if tab.read(cx).buffer.line_ending() == "CRLF" {
+            text.replace("\r\n", "\n")
+        } else {
+            text.replace('\n', "\r\n")
+        };
+        tab.update(cx, |view, cx| view.replace_all_text(&target, cx));
+    }
+
     fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let info: SharedString = match self.tabs.get(self.active) {
             Some(tab) => {
                 let buffer = &tab.read(cx).buffer;
                 let (line, col) = buffer.char_to_line_col(buffer.selection.head);
                 let lang = buffer.lang().name();
-                format!("{}:{}    LF    UTF-8    {lang}", line + 1, col + 1).into()
+                let indent = match buffer.indent_unit() {
+                    "\t" => crate::i18n::tr("Tab").to_string(),
+                    unit => crate::i18n::trf("Spaces: {}", &[&unit.chars().count().to_string()]),
+                };
+                format!("{}:{}    {indent}    UTF-8    {lang}", line + 1, col + 1).into()
             }
             None => "".into(),
         };
+        // The line ending the file will be written with, and the one a click switches to.
+        let eol = self
+            .tabs
+            .get(self.active)
+            .map(|tab| tab.read(cx).buffer.line_ending())
+            .map(|eol| (eol, if eol == "CRLF" { "LF" } else { "CRLF" }));
         div()
             .flex()
             .flex_none()
@@ -746,6 +771,19 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .when_some(eol, |d, (current, other)| {
+                        d.child(
+                            div()
+                                .id("status-eol")
+                                .px_1()
+                                .rounded_sm()
+                                .cursor_pointer()
+                                .hover(|d| d.bg(theme::hover()).text_color(theme::ui_text()))
+                                .tooltip(layout::tooltip(crate::i18n::trf("Switch to {} line endings", &[other])))
+                                .child(current)
+                                .on_click(cx.listener(Self::toggle_line_endings)),
+                        )
+                    })
                     .child(info)
                     .children(self.project_facts(cx).into_iter().map(|fact| div().child(fact)))
                     .child(
