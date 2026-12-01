@@ -867,6 +867,8 @@
     "{} commit(s) to push · show": "{} коммит(ов) к отправке · показать",
     "{} has no files to show": "В коммите {} нет файлов",
     "commit {}": "коммит {}",
-    "Compare with Upstream": "Сравнить с вышестоящей"
+    "Compare with Upstream": "Сравнить с вышестоящей",
+    "Search in tree": "Поиск в дереве",
+    "matches: {}": "совпадений: {}"
   }
 }

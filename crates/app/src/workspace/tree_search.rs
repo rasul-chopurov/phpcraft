@@ -5,6 +5,7 @@
 use gpui::{AppContext, Context, Entity, FocusHandle, Focusable, KeyDownEvent, ScrollStrategy, Subscription, UniformListScrollHandle, Window, actions, div, prelude::*, px};
 
 use super::Workspace;
+use crate::i18n::{tr, trf};
 use crate::text_field::{FieldEvent, TextField};
 use crate::theme;
 
@@ -15,11 +16,20 @@ pub(super) struct TreeNav {
     pub scroll: UniformListScrollHandle,
     search: Option<Entity<TextField>>,
     _subscription: Option<Subscription>,
+    /// Every file of the project, read once per speed search so the hits inside folders that are
+    /// still collapsed can be found too.
+    speed_files: Option<std::sync::Arc<Vec<std::path::PathBuf>>>,
 }
 
 impl TreeNav {
     pub fn new(cx: &mut Context<Workspace>) -> Self {
-        Self { focus: cx.focus_handle(), scroll: UniformListScrollHandle::new(), search: None, _subscription: None }
+        Self {
+            focus: cx.focus_handle(),
+            scroll: UniformListScrollHandle::new(),
+            search: None,
+            _subscription: None,
+            speed_files: None,
+        }
     }
 }
 
@@ -48,6 +58,44 @@ impl Workspace {
         match (self.tree_query(cx), self.rows.get(ix)) {
             (Some(query), Some(row)) => matches(&row.entry.name, &query),
             _ => false,
+        }
+    }
+
+    /// Speed search reads the whole project, not only the folders that happen to be open: every
+    /// matching file's ancestors are expanded, so ↑/↓ walk real hits anywhere in the tree.
+    fn reveal_matches(&mut self, query: &str, cx: &mut Context<Self>) {
+        if query.trim().is_empty() {
+            return;
+        }
+        let files = match &self.tree_nav.speed_files {
+            Some(files) => files.clone(),
+            None => {
+                let files = std::sync::Arc::new(search::list_files(self.project.root(), false));
+                self.tree_nav.speed_files = Some(files.clone());
+                files
+            }
+        };
+        let root = self.project.root().to_path_buf();
+        let by_path = query.contains('/');
+        let mut revealed = false;
+        for path in files.iter() {
+            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let hit = if by_path {
+                let rel = path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\', "/");
+                matches(&rel, query)
+            } else {
+                matches(&name, query)
+            };
+            if hit {
+                self.project.reveal(path);
+                revealed = true;
+            }
+        }
+        if revealed {
+            self.rows = self.project.rows();
+        }
+        if let Some(ix) = (0..self.rows.len()).find(|&ix| matches(&self.rows[ix].entry.name, query)) {
+            self.select_row(ix, cx);
         }
     }
 
@@ -135,13 +183,11 @@ impl Workspace {
         let field = match &self.tree_nav.search {
             Some(field) => field.clone(),
             None => {
-                let field = cx.new(|cx| TextField::new("Search in tree", cx));
+                let field = cx.new(|cx| TextField::new(tr("Search in tree"), cx));
                 self.tree_nav._subscription = Some(cx.subscribe(&field, |this, field, _: &FieldEvent, cx| {
-                    // Jump to the first match from the top on every change.
+                    // Every change expands the folders holding a hit and jumps to the first one.
                     let query = field.read(cx).text().to_string();
-                    if let Some(ix) = (0..this.rows.len()).find(|&ix| matches(&this.rows[ix].entry.name, &query)) {
-                        this.select_row(ix, cx);
-                    }
+                    this.reveal_matches(&query, cx);
                     cx.notify();
                 }));
                 self.tree_nav.search = Some(field.clone());
@@ -162,6 +208,7 @@ impl Workspace {
     fn close_tree_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tree_nav.search = None;
         self.tree_nav._subscription = None;
+        self.tree_nav.speed_files = None;
         window.focus(&self.tree_nav.focus);
         cx.notify();
     }
@@ -202,7 +249,7 @@ impl Workspace {
                 .child(div().text_size(px(11.)).text_color(if count == 0 && !query.is_empty() { theme::error() } else { theme::muted() }).child(if query.is_empty() {
                     String::new()
                 } else {
-                    format!("{count} match{}", if count == 1 { "" } else { "es" })
+                    trf("matches: {}", &[&count.to_string()])
                 })),
         )
     }
