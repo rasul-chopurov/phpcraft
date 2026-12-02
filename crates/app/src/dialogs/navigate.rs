@@ -487,9 +487,9 @@ impl Render for NavigateDialog {
         let rows = self.rows(cx);
         let item_count = rows.iter().filter(|r| matches!(r, Row::Item(..))).count();
         let selected = self.selected.min(item_count.saturating_sub(1));
-        let tabs = if self.mode == NavMode::Actions {
-            Vec::new()
-        } else if self.mode.is_single() {
+        // The palette keeps the same tab strip as Search Everywhere with Actions selected, so
+        // the modal looks and behaves the way it did before the palette had its own shortcut.
+        let tabs = if self.mode.is_single() && self.mode != NavMode::Actions {
             vec![self.mode]
         } else {
             NavMode::TABS.to_vec()
