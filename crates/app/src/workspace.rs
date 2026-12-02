@@ -580,6 +580,9 @@ impl Workspace {
         let selected = self.selected_path.as_deref() == Some(row.entry.path.as_path());
         let icon = file_icon(&row.entry.name, row.entry.is_dir, row.expanded);
         let matching = self.tree_row_matches(ix, cx);
+        // The file in the editor keeps a mark of its own, so the tree says where you are
+        // even after the selection moved to another row.
+        let current = self.tab_path(self.active, cx).is_some_and(|path| path == row.entry.path);
         Some(div()
             .id(ix)
             .mx_1()
@@ -591,6 +594,7 @@ impl Workspace {
             .gap_1p5()
             .rounded_md()
             .text_color(theme::ui_text())
+            .when(current, |d| d.border_l_2().border_color(theme::accent()))
             .when(selected, |d| d.bg(theme::active_row()))
             .when(!selected, |d| d.hover(|d| d.bg(theme::hover())))
             .child(div().w(px(12.)).flex_none().flex().justify_center().when(row.entry.is_dir, |d| {
