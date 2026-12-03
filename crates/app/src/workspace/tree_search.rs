@@ -9,7 +9,7 @@ use crate::i18n::{tr, trf};
 use crate::text_field::{FieldEvent, TextField};
 use crate::theme;
 
-actions!(workspace, [TreeSearch, TreeUp, TreeDown, TreeOpen, TreeCollapse, TreeExpand, TreeCancel]);
+actions!(workspace, [TreeSearch, TreeUp, TreeDown, TreeOpen, TreeCollapse, TreeExpand, TreeCancel, TreeReveal, TreeClose]);
 
 pub(super) struct TreeNav {
     pub focus: FocusHandle,
@@ -138,6 +138,31 @@ impl Workspace {
 
     pub(super) fn tree_down(&mut self, _: &TreeDown, _: &mut Window, cx: &mut Context<Self>) {
         self.step_row(1, cx);
+    }
+
+    /// Select In… (⌥F1): expand the folders around the file the editor shows, select it and give
+    /// the tree the focus, so the next Enter or arrow lands where the user is looking.
+    pub(super) fn tree_reveal(&mut self, _: &TreeReveal, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.tab_path(self.active, cx) else { return };
+        if !path.starts_with(self.project.root()) {
+            return;
+        }
+        self.project.reveal(&path);
+        self.rows = self.project.rows();
+        if let Some(ix) = self.rows.iter().position(|row| row.entry.path == path) {
+            self.select_row(ix, cx);
+            window.focus(&self.tree_nav.focus);
+        }
+    }
+
+    /// ⌘⇧F4 in the tree: close the editor tab of the selected file, leaving the tree where it is.
+    pub(super) fn tree_close(&mut self, _: &TreeClose, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ix) = self.selected_row() else { return };
+        let path = self.rows[ix].entry.path.clone();
+        let tab = (0..self.tabs.len()).find(|&tab| self.tab_path(tab, cx).as_deref() == Some(path.as_path()));
+        if let Some(tab) = tab {
+            self.close_tab_at(tab, window, cx);
+        }
     }
 
     pub(super) fn tree_open(&mut self, _: &TreeOpen, window: &mut Window, cx: &mut Context<Self>) {

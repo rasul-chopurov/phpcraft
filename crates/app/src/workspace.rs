@@ -553,6 +553,8 @@ impl Workspace {
             .on_action(cx.listener(Self::tree_up))
             .on_action(cx.listener(Self::tree_down))
             .on_action(cx.listener(Self::tree_open))
+            .on_action(cx.listener(Self::tree_reveal))
+            .on_action(cx.listener(Self::tree_close))
             .on_action(cx.listener(Self::tree_collapse))
             .on_action(cx.listener(Self::tree_expand))
             .on_action(cx.listener(Self::tree_search))

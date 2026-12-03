@@ -257,6 +257,8 @@ const DEFAULTS: &[Default] = &[
     both("enter", "workspace::TreeOpen", Some("ProjectTree")),
     both("secondary-f", "workspace::TreeSearch", Some("ProjectTree")),
     both("escape", "workspace::TreeCancel", Some("ProjectTree")),
+    both("alt-f1", "workspace::TreeReveal", Some("ProjectTree")),
+    both("secondary-shift-f4", "workspace::TreeClose", Some("ProjectTree")),
     both("up", "workspace::TreeUp", Some("TreeSearch")),
     both("down", "workspace::TreeDown", Some("TreeSearch")),
     both("enter", "workspace::TreeOpen", Some("TreeSearch")),
