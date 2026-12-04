@@ -1485,7 +1485,12 @@ impl Element for EditorElement {
             let breakpoint_lines = view.breakpoint_lines();
             let conditional_lines = view.conditional_breakpoint_lines();
             let execution_line = view.execution_line;
-            let coverage = view.buffer.path().map(crate::test_results::coverage_for).unwrap_or_default();
+            // No coverage run means no lines to mark: skip the lock and the clone entirely.
+        let coverage = if crate::test_results::has_coverage() {
+            view.buffer.path().map(crate::test_results::coverage_for).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
             // Conflict sides as line ranges: (first line, last line, ours).
             let conflict_lines: Vec<(usize, usize, bool)> = view
                 .conflicts()

@@ -126,6 +126,12 @@ pub fn coverage_for(path: &std::path::Path) -> Vec<(usize, bool)> {
     COVERAGE.lock().unwrap().as_ref().and_then(|c| c.get(path).cloned()).unwrap_or_default()
 }
 
+/// Whether a coverage run has been loaded, so a paint can skip the lookup and its clone when
+/// nothing was measured.
+pub fn has_coverage() -> bool {
+    COVERAGE.lock().unwrap().is_some()
+}
+
 /// Covered statements / all statements, in percent.
 pub fn percent(coverage: &Coverage) -> f64 {
     let (covered, total) = coverage.values().flatten().fold((0usize, 0usize), |(c, t), (_, hit)| (c + *hit as usize, t + 1));
