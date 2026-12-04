@@ -569,7 +569,12 @@ impl Workspace {
                 gpui::uniform_list(
                     "project-tree",
                     self.rows.len(),
-                    cx.processor(|this, range: std::ops::Range<usize>, _, cx| range.filter_map(|ix| this.tree_row(ix, cx)).collect::<Vec<_>>()),
+                    cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
+                        // The open file is the same for every row of this batch, so it is read
+                        // once here instead of once per row per frame.
+                        let current = this.tab_path(this.active, cx);
+                        range.filter_map(|ix| this.tree_row(ix, current.as_deref(), cx)).collect::<Vec<_>>()
+                    }),
                 )
                 .track_scroll(self.tree_nav.scroll.clone())
                 .flex_1()
@@ -577,14 +582,19 @@ impl Workspace {
             )
     }
 
-    fn tree_row(&self, ix: usize, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+    fn tree_row(
+        &self,
+        ix: usize,
+        current: Option<&std::path::Path>,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
         let row = self.rows.get(ix)?;
         let selected = self.selected_path.as_deref() == Some(row.entry.path.as_path());
         let icon = file_icon(&row.entry.name, row.entry.is_dir, row.expanded);
         let matching = self.tree_row_matches(ix, cx);
         // The file in the editor keeps a mark of its own, so the tree says where you are
         // even after the selection moved to another row.
-        let current = self.tab_path(self.active, cx).is_some_and(|path| path == row.entry.path);
+        let current = current.is_some_and(|path| path == row.entry.path);
         Some(div()
             .id(ix)
             .mx_1()
