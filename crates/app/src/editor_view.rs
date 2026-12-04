@@ -1473,12 +1473,15 @@ impl Element for EditorElement {
             // A column for ▶ run marks in test files.
             let inheritance = if view.plain { Vec::new() } else { view.inheritance_lines() };
             let route_lines: Vec<usize> = if view.plain { Vec::new() } else { view.route_lines().into_iter().map(|(l, _)| l).collect() };
-            let has_tests = !view.plain && (!view.test_lines().is_empty() || !inheritance.is_empty() || !route_lines.is_empty());
+            // Read the marks once: each answers with a fresh vector, and the gutter below
+            // asks for the same numbers again.
+            let tests = if view.plain { Vec::new() } else { view.test_lines() };
+            let has_tests = !view.plain && (!tests.is_empty() || !inheritance.is_empty() || !route_lines.is_empty());
             let run_width = if has_tests { px(RUN_MARK_WIDTH) } else { px(0.) };
             let gutter_width = if view.plain { px(0.) } else { blame_width + run_width + digit_width * digits as f32 + fold_width + px(GUTTER_PADDING * 2.) };
             let markers = view.git_markers();
             let bookmark_lines = view.bookmark_lines();
-            let test_lines = view.test_lines();
+            let test_lines = tests;
             let breakpoint_lines = view.breakpoint_lines();
             let conditional_lines = view.conditional_breakpoint_lines();
             let execution_line = view.execution_line;
