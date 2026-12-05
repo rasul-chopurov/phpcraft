@@ -40,13 +40,36 @@ fn walk(node: Node, out: &mut impl FnMut(Node)) {
 /// Foldable regions spanning more than one line, at most one per starting line (the
 /// outermost), sorted by `open`.
 pub fn fold_ranges(lang: Lang, source: &str) -> Vec<Fold> {
-    let bytes = source.as_bytes();
-    let line_of = |b: usize| bytecount_lines(&bytes[..b.min(bytes.len())]);
+    let parsed = grammar_for(lang).and_then(|g| Some((compiled(g)?, g)));
     let mut folds = Vec::new();
-    match grammar_for(lang).and_then(|g| Some((compiled(g)?, g))) {
+    match parsed {
         Some((compiled, grammar)) => {
             if let Some(tree) = parse_with(&compiled.language, source) {
-                walk(tree.root_node(), &mut |node| {
+                collect(grammar, source, &tree, &mut folds);
+            }
+        }
+        None => folds.extend(bracket_folds(lang, source)),
+    }
+    finish(folds, source)
+}
+
+/// The same regions taken from a tree the caller already has: the editor keeps the parse it
+/// highlights with, so typing does not pay for a second parse of the whole file.
+pub fn fold_ranges_tree(lang: Lang, source: &str, tree: &tree_sitter::Tree) -> Vec<Fold> {
+    match grammar_for(lang) {
+        Some(grammar) => {
+            let mut folds = Vec::new();
+            collect(grammar, source, tree, &mut folds);
+            finish(folds, source)
+        }
+        None => fold_ranges(lang, source),
+    }
+}
+
+fn collect(grammar: Grammar, source: &str, tree: &tree_sitter::Tree, folds: &mut Vec<Fold>) {
+    let bytes = source.as_bytes();
+    let line_of = |b: usize| line_of(bytes, b);
+    walk(tree.root_node(), &mut |node| {
                     let r = node.byte_range();
                     if r.len() < 2 || line_of(r.start) == line_of(r.end - 1) {
                         return;
@@ -69,22 +92,26 @@ pub fn fold_ranges(lang: Lang, source: &str) -> Vec<Fold> {
                             folds.push(Fold { open: start.end_byte() - 1, close: end.start_byte() });
                         }
                     }
-                });
-            }
-        }
-        None => folds.extend(bracket_folds(lang, source)),
-    }
+    });
+}
+
+fn finish(mut folds: Vec<Fold>, source: &str) -> Vec<Fold> {
+    let bytes = source.as_bytes();
     folds.extend(region_folds(source));
     folds.sort_by_key(|f| (f.open, std::cmp::Reverse(f.close)));
     // One fold per starting line: the first (outermost) wins.
     let mut last_line = usize::MAX;
     folds.retain(|f| {
-        let line = line_of(f.open);
+        let line = line_of(bytes, f.open);
         let keep = line != last_line;
         last_line = line;
         keep
     });
     folds
+}
+
+fn line_of(bytes: &[u8], b: usize) -> usize {
+    bytecount_lines(&bytes[..b.min(bytes.len())])
 }
 
 fn bytecount_lines(bytes: &[u8]) -> usize {

@@ -309,6 +309,12 @@ impl Buffer {
     /// PHP goes through the tree-sitter parse kept in the buffer: a single edit on top of the
     /// tree in hand is re-parsed incrementally, which is what keeps typing in a large file from
     /// re-parsing the whole thing on every keystroke.
+    /// The parse the current highlights came from, while it still describes this text — folds
+    /// and other readers can then work from it instead of parsing the file again.
+    pub fn tree(&self) -> Option<&php_syntax::Tree> {
+        self.tree.as_ref().filter(|(version, _)| *version == self.version).map(|(_, tree)| tree)
+    }
+
     pub fn highlights(&mut self) -> &[Span] {
         let stale = self.highlights.as_ref().is_none_or(|(v, _)| *v != self.version);
         if stale {

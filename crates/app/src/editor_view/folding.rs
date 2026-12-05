@@ -29,7 +29,12 @@ impl EditorView {
         let version = self.buffer.version();
         if self.folding.candidates.as_ref().is_none_or(|(v, _)| *v != version) {
             let text = self.buffer.text();
-            let folds = php_syntax::fold_ranges(self.buffer.lang(), &text)
+            // The buffer already holds the tree it highlights with, so folds come from that
+            // parse instead of a second one of the whole file on every keystroke.
+            let folds = match self.buffer.tree() {
+                Some(tree) => php_syntax::fold_ranges_tree(self.buffer.lang(), &text, tree),
+                None => php_syntax::fold_ranges(self.buffer.lang(), &text),
+            }
                 .into_iter()
                 .map(|f| (self.buffer.byte_to_char(f.open), self.buffer.byte_to_char(f.close)))
                 .collect();

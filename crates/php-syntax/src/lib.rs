@@ -6,7 +6,7 @@ mod simple;
 mod ranges;
 pub mod twig;
 
-pub use ranges::{Fold, fold_ranges, node_ranges};
+pub use ranges::{Fold, fold_ranges, fold_ranges_tree, node_ranges};
 pub use tree_sitter::Tree;
 
 use std::ops::Range;
