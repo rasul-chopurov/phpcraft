@@ -157,7 +157,9 @@ impl Workspace {
         ];
         if let Some(path) = self.tabs.get(ix).and_then(|t| t.read(cx).buffer.path().map(Path::to_path_buf)) {
             items.push(Some(("Select in Project", "", MenuCommand::SelectInProject(path.clone()), true)));
-            items.extend(self.file_items(&path, false).into_iter().skip(2));
+            // The file list starts with its Copy Path pair, which a tab needs most of all:
+            // nothing is dropped, so the tab menu carries the same entries as the tree.
+            items.extend(self.file_items(&path, false));
         }
         self.context_menu = Some(ContextMenu { position, items, submenu: None });
         cx.notify();
