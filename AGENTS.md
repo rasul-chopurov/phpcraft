@@ -134,9 +134,11 @@ sync and import (VS Code / Zed).
   a crash log, a two-pass index scan, typing at 0.34 ms a keystroke, drag-reordered tabs,
   a clickable line-ending cell and drag-to-stage in the Commit panel. **0.7.1-alpha**: project-wide
   speed search in the tree, keyboard work in the tree (⌥F1 select-in, ⌘⇧F4 close), the open file
-  marked in the tree, the search modal's tabs restored on ⌘⇧A, and two per-frame optimizations.
+  marked in the tree, the search modal's tabs restored on ⌘⇧A, and two per-frame optimizations. **0.7.2-alpha**: the editor skips the coverage lookup
+  when no run measured anything, and fold regions come from the parse the buffer already keeps
+  instead of a second one of the whole file.
 - Releases are built for **macOS and Windows only** (the user paused Linux builds; the site
-  doesn't list Linux). `Cargo.toml` version is `0.7.1-alpha`.
+  doesn't list Linux). `Cargo.toml` version is `0.7.2-alpha`.
 
 ### Next steps: known gaps / ideas
 
